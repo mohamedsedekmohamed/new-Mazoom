@@ -1,25 +1,18 @@
 "use client";
 
-import Image from "next/image";
 import { DesignsSection } from "@/components/landing/DesignsSection";
+import { CtaSection } from "@/components/landing/HomeSections";
 import { useLandingData } from "@/components/landing/LandingDataContext";
+import { BrandText, PageIntro } from "@/components/landing/landingContent";
 
 export default function DesignsPage() {
   const { designs } = useLandingData();
 
   return (
-    <div className="relative">
-      <div className="w-full relative overflow-hidden max-h-[420px]">
-        <Image
-          src="/assets/1.webp"
-          alt="تصاميم معزوم"
-          width={1440}
-          height={420}
-          className="w-full h-auto object-cover"
-          priority
-        />
-      </div>
-      <DesignsSection designs={designs} />
+    <div dir="rtl">
+      <PageIntro eyebrow="التصاميم" title={<>اختر تصميمك <BrandText>أو اطلب تصميماً خاصاً</BrandText></>} subtitle="قوالب أنيقة لكل مناسبة، اضغط على أي تصميم لعرضه بالحجم الكامل." />
+      <DesignsSection designs={designs} variant="grid" />
+      <CtaSection />
     </div>
   );
 }

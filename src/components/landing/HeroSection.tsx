@@ -3,148 +3,112 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { ArrowLeft, Check, MessageCircle, QrCode } from "lucide-react";
+import { Marquee } from "@/components/landing/Marquee";
+import { LANDING_OCCASIONS } from "@/components/landing/landingContent";
 
-// Deterministic decorative positions prevent SSR/CSR hydration mismatches
-const DECOR_CIRCLES = [
-  { size: 220, top: "10%", left: "15%", duration: 12 },
-  { size: 280, top: "30%", left: "60%", duration: 14 },
-  { size: 320, top: "55%", left: "25%", duration: 16 },
-  { size: 360, top: "70%", left: "75%", duration: 18 },
-] as const;
+const delay = (ms: number) => ({ animationDelay: `${ms}ms` });
 
 export const HeroSection: React.FC = () => {
   return (
-    <section
-      id="hero"
-      className="relative py-12 flex flex-col lg:flex-row items-center justify-between z-10 overflow-hidden"
-    >
-      <Image
-        src="/assets/2.webp"
-        alt="Mazoom Header Backdrop"
-        width={1440}
-        height={600}
-        className="absolute w-full h-auto top-0 z-0 pointer-events-none"
-        priority
-      />
+    <section id="hero" className="relative overflow-hidden pt-14 md:pt-20">
+      {/* soft brand glow behind the headline */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(60%_50%_at_50%_0%,rgba(82,113,107,0.16),transparent_70%)]" />
 
-      <div className="absolute inset-0 overflow-hidden -z-10 pointer-events-none">
-        {DECOR_CIRCLES.map((circle, i) => (
-          <motion.div
-            key={i}
-            animate={{ y: [0, -35, 0], x: [0, 25, 0], scale: [1, 1.08, 1] }}
-            transition={{ duration: circle.duration, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute rounded-full bg-emerald-300/20 blur-[80px]"
-            style={{
-              width: `${circle.size}px`,
-              height: `${circle.size}px`,
-              top: circle.top,
-              left: circle.left,
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="lg:w-1/2 flex flex-col items-start space-y-8 px-6 lg:px-12 z-10 pt-36 lg:pt-56">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="space-y-6"
+      <div className="relative mx-auto max-w-5xl px-6 text-center">
+        <Link
+          href="/services"
+          style={delay(0)}
+          className="hero-in group inline-flex items-center gap-2 rounded-full border border-black/[0.07] bg-white/70 backdrop-blur ps-1.5 pe-4 py-1.5 text-sm text-[#0f1f1e]/70 hover:text-[#0f1f1e] transition-colors"
         >
-          <span className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 px-5 py-2.5 rounded-full text-sm font-bold border border-emerald-100 shadow-sm">
-            <span>✨</span> الحل الذكي لتنظيم المناسبات
-          </span>
+          <span className="rounded-full bg-[#0f1f1e] text-white text-xs font-bold px-2.5 py-1">جديد</span>
+          إرسال الدعوات وتأكيد الحضور عبر واتساب
+          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+        </Link>
 
-          <h1 className="text-5xl lg:text-8xl font-black text-transparent bg-clip-text bg-gradient-to-l from-[#5a6d6d] to-emerald-600 leading-[1.2] pb-2">
-            Mazoom Invitations
-          </h1>
-        </motion.div>
+        <h1 style={delay(80)} className="hero-in mt-7 text-[2.6rem] leading-[1.15] sm:text-6xl md:text-7xl font-black text-[#0f1f1e]">
+          دعوات رقمية أنيقة
+          <br />
+          ودخول <span className="text-[#52716b]">بلمسة واحدة</span>
+        </h1>
 
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.8 }}
-          className="text-gray-500 text-lg lg:text-xl max-w-lg leading-relaxed"
-        >
-          نقدم لك تجربة استثنائية لإدارة ضيوفك باستخدام تقنية الـ QR Code. بساطة في
-          الأداء، دقة في التنظيم، وفخامة تليق بمناسبتك.
-        </motion.p>
+        <p style={delay(160)} className="hero-in mx-auto mt-6 max-w-2xl text-lg md:text-xl leading-relaxed text-[#0f1f1e]/55">
+          صمّم دعوتك، أرسلها لضيوفك عبر واتساب، تابع التأكيدات لحظة بلحظة، واستقبلهم يوم المناسبة بكود QR خاص لكل ضيف.
+        </p>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5, duration: 0.8 }}
-          className="flex flex-wrap gap-5 w-full justify-start"
-        >
+        <div style={delay(240)} className="hero-in mt-9 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/contact"
-            className="bg-[#5a6d6d] text-white px-8 py-4 rounded-2xl font-bold text-lg hover:bg-gray-900 transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-1"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0f1f1e] px-7 py-4 font-bold text-white shadow-[0_10px_30px_-10px_rgba(15,31,30,0.6)] hover:bg-[#52716b] transition-colors"
           >
-            ابدأ تجربتك الآن
+            ابدأ مناسبتك الآن <ArrowLeft className="w-4 h-4" />
           </Link>
-
           <Link
-            href="/services"
-            className="flex items-center gap-4 group bg-white px-6 py-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300"
+            href="/designs"
+            className="w-full sm:w-auto inline-flex items-center justify-center rounded-2xl border border-black/[0.08] bg-white px-7 py-4 font-bold text-[#0f1f1e] hover:border-black/20 transition-colors"
           >
-            <div className="w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all duration-300">
-              <svg fill="currentColor" viewBox="0 0 24 24" className="w-5 h-5 rotate-180">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </div>
-            <span className="text-gray-700 font-bold group-hover:text-emerald-600 transition-colors">
-              شاهد كيف يعمل
-            </span>
+            تصفح التصاميم
           </Link>
-        </motion.div>
+        </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1, ease: "easeOut" }}
-        className="lg:w-1/2 relative flex justify-center items-center mt-16 lg:mt-0"
-      >
-        <div className="absolute w-[350px] h-[350px] md:w-[450px] md:h-[450px] border border-emerald-200 rounded-full animate-[spin_15s_linear_infinite] opacity-40" />
-        <div className="absolute w-[300px] h-[300px] bg-gradient-to-tr from-emerald-100 to-blue-50 rounded-full blur-3xl opacity-60" />
+      {/* product stage */}
+      <div style={delay(320)} className="hero-in relative mx-auto mt-14 md:mt-20 w-full px-4 sm:px-6 lg:px-10">
+        <div className="relative overflow-hidden rounded-[2rem] md:rounded-[2.5rem] border border-black/[0.06] bg-gradient-to-b from-[#e9efed] to-[#f6f8f7] pt-10 md:pt-14 h-[380px] sm:h-[440px] md:h-[520px]">
+          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(15,31,30,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(15,31,30,0.05)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(70%_60%_at_50%_40%,#000,transparent)]" />
 
-        <motion.div
-          animate={{ y: [0, -15, 0] }}
-          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-          className="relative z-20 pt-24 md:pt-40 lg:pt-56"
-        >
           <Image
             src="/assets/3.webp"
             alt="تطبيق معزوم"
             width={380}
             height={680}
-            className="max-w-[280px] md:max-w-[380px] h-auto drop-shadow-[0_30px_40px_rgba(0,0,0,0.15)]"
             priority
+            className="relative z-10 mx-auto w-[220px] sm:w-[260px] md:w-[300px] h-auto drop-shadow-[0_30px_40px_rgba(15,31,30,0.25)]"
           />
 
-          <motion.div
-            animate={{ y: [0, 8, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-            className="absolute -right-8 bottom-0 bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-2xl hidden md:flex items-center gap-4 border border-white/50"
-          >
-            <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-full flex items-center justify-center text-white shadow-inner">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
+          {/* floating UI cards */}
+          <div className="absolute z-20 top-10 md:top-16 right-3 sm:right-8 md:right-16 w-[180px] sm:w-[230px] rounded-2xl border border-black/[0.06] bg-white/90 backdrop-blur p-3 sm:p-4 shadow-[0_20px_40px_-18px_rgba(15,31,30,0.35)] text-start">
+            <div className="flex items-center gap-2 text-xs text-[#0f1f1e]/50">
+              <MessageCircle className="w-4 h-4 text-emerald-500" /> واتساب • الآن
             </div>
-            <div className="text-right">
-              <p className="text-xs text-gray-500 font-medium">دعوات مؤكدة</p>
-              <p className="font-black text-gray-800 text-lg">+10,000</p>
+            <p className="mt-2 text-sm font-bold text-[#0f1f1e]">تم تأكيد حضورك 🎉</p>
+            <p className="mt-1 text-xs text-[#0f1f1e]/55 leading-relaxed">عدد الضيوف: 3 — سيصلك كود الدخول قبل المناسبة.</p>
+          </div>
+
+          <div className="absolute z-20 bottom-8 md:bottom-14 left-3 sm:left-8 md:left-16 w-[170px] sm:w-[220px] rounded-2xl border border-black/[0.06] bg-white/90 backdrop-blur p-3 sm:p-4 shadow-[0_20px_40px_-18px_rgba(15,31,30,0.35)] text-start">
+            <p className="text-xs text-[#0f1f1e]/50">نسبة التأكيد</p>
+            <p className="mt-1 text-2xl font-black text-[#0f1f1e]" dir="ltr">82%</p>
+            <div className="mt-3 h-1.5 rounded-full bg-black/[0.06] overflow-hidden">
+              <div className="h-full w-[82%] rounded-full bg-[#52716b]" />
             </div>
-          </motion.div>
-        </motion.div>
-      </motion.div>
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-[#0f1f1e]/55">
+              <Check className="w-3.5 h-3.5 text-emerald-500" /> 246 من 300 ضيف
+            </div>
+          </div>
+
+          <div className="hidden sm:flex absolute z-20 bottom-24 right-8 md:right-20 items-center gap-3 rounded-2xl border border-black/[0.06] bg-[#0f1f1e] text-white px-4 py-3 shadow-xl">
+            <span className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
+              <QrCode className="w-5 h-5 text-emerald-300" />
+            </span>
+            <span className="text-start">
+              <span className="block text-[11px] text-white/50">بوابة الدخول</span>
+              <span className="block text-sm font-bold">تم المسح • مرحباً بك</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* occasions strip */}
+      <div className="w-full px-4 sm:px-6 lg:px-10 mt-14 md:mt-16">
+        <p className="text-center text-sm text-[#0f1f1e]/45 mb-5">نخدم جميع أنواع المناسبات</p>
+        <Marquee duration={35}>
+          {LANDING_OCCASIONS.map((o) => (
+            <span key={o} className="shrink-0 rounded-full border border-black/[0.07] bg-white px-5 py-2.5 text-[15px] font-semibold text-[#0f1f1e]/70">
+              {o}
+            </span>
+          ))}
+        </Marquee>
+      </div>
     </section>
   );
 };

@@ -218,3 +218,48 @@ html[data-surface="dashboard"].dark ::-webkit-scrollbar-track {
   box-shadow: none;
 }
 
+
+/* Landing: horizontal card rails hide their scrollbar (arrows + progress bar replace it) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Landing hero: CSS-only entrance (visible before JS hydrates, unlike AOS) */
+@keyframes hero-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-in {
+  animation: hero-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-in { animation: none; }
+}
+
+/* Landing: infinite card strips (two copies of the row slide by half the track) */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+}
+.marquee-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+
+/* Landing: AOS distances tuned down — modern reveals are short and soft */
+.landing-root [data-aos="fade-up"] { transform: translate3d(0, 28px, 0); }
+.landing-root [data-aos="fade-down"] { transform: translate3d(0, -16px, 0); }
+.landing-root [data-aos="fade-left"] { transform: translate3d(28px, 0, 0); }
+.landing-root [data-aos="fade-right"] { transform: translate3d(-28px, 0, 0); }
+.landing-root [data-aos="zoom-in"] { transform: scale(0.96); }
+.landing-root [data-aos].aos-animate { transform: translateZ(0) scale(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+}

@@ -267,3 +267,21 @@ export interface GuestPortalResponse {
   };
   event_voice?: string | null;
 }
+
+/** GET /custom_event_login/:userCode — private invitation guest (flat object, see old Eventlogincustom.jsx) */
+export interface CustomGuestPortalResponse {
+  id: number;
+  uu_id?: string;
+  custom_event_id?: number;
+  name?: string;
+  mobile?: string;
+  users_count?: number;
+  confirm_count?: number;
+  apologize_count?: number;
+  suit_num?: number | string | null;
+  map?: string | null;
+  qr?: string | null;
+  congratulation_msg?: { msg?: string } | null;
+  apologize_msg?: { msg?: string } | null;
+  event_voice?: string | { voice?: string; file?: string } | null;
+}

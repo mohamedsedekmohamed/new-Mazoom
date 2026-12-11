@@ -3,8 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { motion } from "framer-motion";
-import { FaFacebookF, FaInstagram, FaPaperPlane, FaWhatsapp } from "react-icons/fa";
+import { FaFacebookF, FaInstagram, FaWhatsapp } from "react-icons/fa";
 import { landingService } from "@/services/landing.service";
 import { parseApiError } from "@/utils/apiError";
 
@@ -41,79 +40,68 @@ export const LandingFooter: React.FC = () => {
   };
 
   return (
-    <footer className="bg-[#1f3636] text-white pt-16 pb-8 px-4 mt-auto" dir="rtl">
-      <div className="container mx-auto">
-        <div className="flex flex-col items-center mb-16">
-          <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center">
-            اشترك في النشرة الإخبارية لدينا للحصول على آخر التحديثات
-          </h2>
+    <footer className="bg-[#0f1f1e] text-white" dir="rtl">
+      <div className="w-full px-4 sm:px-6 lg:px-10 pt-16 md:pt-20 pb-8">
+        <div className="grid gap-12 md:grid-cols-12">
+          <div className="md:col-span-5" data-aos="fade-up">
+            <p className="text-2xl font-black">معزوم</p>
+            <p className="mt-3 max-w-sm text-white/55 leading-relaxed">
+              دعوات إلكترونية، تأكيد حضور عبر واتساب، ودخول بالـ QR — كل ما تحتاجه لمناسبة منظمة.
+            </p>
+            <form onSubmit={handleSubscribe} className="mt-7 flex max-w-sm items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 focus-within:border-white/25 transition-colors">
+              <input
+                type="email"
+                placeholder="بريدك الإلكتروني"
+                className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-white placeholder:text-white/35 focus:outline-none"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="shrink-0 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#0f1f1e] hover:bg-emerald-200 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {submitting ? "جاري..." : "اشترك"}
+              </button>
+            </form>
+            <p className="mt-2 text-xs text-white/35">اشترك في النشرة البريدية لتصلك آخر التحديثات.</p>
+          </div>
 
-          <form
-            onSubmit={handleSubscribe}
-            className="flex flex-col md:flex-row gap-4 w-full max-w-2xl justify-center items-center"
-          >
-            <input
-              type="email"
-              placeholder="البريد الإلكتروني"
-              className="w-full md:w-96 px-6 py-4 rounded-full bg-white text-gray-800 focus:outline-none ring-2 ring-transparent focus:ring-[#4e6b6b] transition-all"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              type="submit"
-              disabled={submitting}
-              className="bg-[#4e6b6b] hover:bg-[#5f8181] text-white px-10 py-4 rounded-full font-bold flex items-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
-            >
-              <span>{submitting ? "جاري الاشتراك..." : "اشترك الآن"}</span>
-              <FaPaperPlane className="text-sm" />
-            </motion.button>
-          </form>
+          <div className="md:col-span-3" data-aos="fade-up" data-aos-delay="80">
+            <p className="text-sm font-bold text-white/40">روابط سريعة</p>
+            <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
+              {QUICK_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="text-white/70 hover:text-white transition-colors">
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="md:col-span-4" data-aos="fade-up" data-aos-delay="160">
+            <p className="text-sm font-bold text-white/40">تواصل معنا</p>
+            <a href="https://wa.me/96597378181" target="_blank" rel="noreferrer" className="mt-4 block text-white/70 hover:text-white transition-colors" dir="ltr">
+              +965 9737 8181
+            </a>
+            <a href="mailto:admin@mazoominvitations.com" className="mt-2 block text-white/70 hover:text-white transition-colors" dir="ltr">
+              admin@mazoominvitations.com
+            </a>
+          </div>
         </div>
 
-        <hr className="border-gray-600 mb-8" />
-
-        <div className="flex flex-col md:flex-row justify-between items-center gap-8 text-center">
-          <p className="order-2 md:order-1 font-bold">معزوم للدعوات الإلكترونية</p>
-
-          <ul className="flex flex-wrap justify-center gap-6 text-sm text-gray-300 order-3 md:order-2">
-            {QUICK_LINKS.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="hover:text-white transition-colors">
-                  {item.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex gap-4 order-1 md:order-3">
-            <a
-              href="https://www.facebook.com/Mazom.invitations"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Facebook"
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-[#4e6b6b] flex items-center justify-center transition-colors"
-            >
+        <div className="mt-14 flex flex-col-reverse items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
+          <p className="text-sm text-white/40">© {new Date().getFullYear()} معزوم للدعوات الإلكترونية</p>
+          <div className="flex gap-2">
+            <a href="https://www.facebook.com/Mazom.invitations" target="_blank" rel="noreferrer" aria-label="Facebook" className="w-10 h-10 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors">
               <FaFacebookF />
             </a>
-            <a
-              href="https://www.instagram.com/mazom.invitations"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Instagram"
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-[#4e6b6b] flex items-center justify-center transition-colors"
-            >
+            <a href="https://www.instagram.com/mazom.invitations" target="_blank" rel="noreferrer" aria-label="Instagram" className="w-10 h-10 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors">
               <FaInstagram />
             </a>
-            <a
-              href="https://wa.me/96597378181"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="WhatsApp"
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-[#4e6b6b] flex items-center justify-center transition-colors"
-            >
+            <a href="https://wa.me/96597378181" target="_blank" rel="noreferrer" aria-label="WhatsApp" className="w-10 h-10 rounded-xl border border-white/10 text-white/70 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors">
               <FaWhatsapp />
             </a>
           </div>

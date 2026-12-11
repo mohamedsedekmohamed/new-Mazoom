@@ -1,9 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
 import Image from "next/image";
-import AOS from "aos";
-import "aos/dist/aos.css";
 import {
   FaBullseye,
   FaChartLine,
@@ -58,30 +55,26 @@ const APP_GOALS = [
 ];
 
 export default function AboutPage() {
-  useEffect(() => {
-    AOS.init({ duration: 900, once: true, easing: "ease-out-back" });
-  }, []);
-
   return (
-    <section id="about" className="py-24 bg-gray-50/50" dir="rtl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="about" className="py-16 md:py-24" dir="rtl">
+      <div className="w-full px-4 sm:px-6 lg:px-10">
         <div className="text-center mb-20" data-aos="fade-up">
-          <h1 className="text-4xl md:text-5xl font-extrabold text-[#1d2327] mb-3 relative inline-block">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-[#0f1f1e] mb-3">
             من نحن
-            <span className="absolute -bottom-2 right-0 w-24 h-1.5 bg-[#52716b] rounded-full" />
+            
           </h1>
-          <p className="mt-5 text-xl text-gray-700 font-medium max-w-3xl mx-auto">
+          <p className="mt-5 text-lg md:text-xl text-[#0f1f1e]/55 leading-relaxed max-w-3xl mx-auto">
             تطبيق معزوم الكويت لإدارة وتنفيذ الدعوات الإلكترونية
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center mb-28">
           <div data-aos="fade-left">
-            <h2 className="text-2xl font-bold text-[#52716b] mb-8 flex items-center gap-3">
+            <h2 className="text-2xl font-black text-[#0f1f1e] mb-6 flex items-center gap-3">
               <FaUsers className="text-xl" />
               من نكون
             </h2>
-            <p className="text-lg text-gray-800 leading-relaxed mb-10">
+            <p className="text-lg text-[#0f1f1e]/65 leading-relaxed mb-8">
               تطبيقنا هو منصة رائدة تقدم تجربة فريدة لخلق بطاقات دعوة إلكترونية رقمية،
               مصممة خصيصاً للمناسبات والحفلات. يتيح للمستخدمين إضافة لمسات شخصية
               وإبداعية إلى دعواتهم، مما يجعل كل حدث فريداً ولا يُنسى.
@@ -90,12 +83,12 @@ export default function AboutPage() {
               {APP_FEATURES.map((item, index) => (
                 <li
                   key={index}
-                  className="flex items-start gap-5 p-5 rounded-xl bg-white shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+                  className="flex items-start gap-4 p-5 rounded-2xl bg-white border border-black/[0.06] hover:border-black/15 transition-colors"
                 >
-                  <div className="w-14 h-14 flex items-center justify-center rounded-full bg-[#f0f4f3] text-[#52716b] shrink-0 mt-1">
-                    <item.icon className="text-2xl" />
+                  <div className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#e9efed] text-[#52716b] shrink-0">
+                    <item.icon className="text-lg" />
                   </div>
-                  <p className="text-base text-gray-700 flex-1 leading-relaxed">{item.text}</p>
+                  <p className="text-[15px] text-[#0f1f1e]/70 flex-1 leading-relaxed">{item.text}</p>
                 </li>
               ))}
             </ul>
@@ -114,15 +107,15 @@ export default function AboutPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-stretch mb-28">
           <div
-            className="bg-white p-10 md:p-12 rounded-3xl shadow-lg border border-gray-100 relative overflow-hidden group"
+            className="bg-white p-8 md:p-10 rounded-[1.75rem] border border-black/[0.06] relative overflow-hidden group"
             data-aos="fade-up"
           >
-            <div className="absolute -top-10 -left-10 w-44 h-44 bg-[#f0f4f3] rounded-full opacity-50 group-hover:scale-110 transition-transform" />
-            <h3 className="text-2xl font-bold text-[#52716b] mb-8 flex items-center gap-3 relative z-10">
+            
+            <h3 className="text-2xl font-black text-[#0f1f1e] mb-5 flex items-center gap-3 relative z-10">
               <FaBullseye className="text-xl" />
               رؤيتنا
             </h3>
-            <p className="text-lg text-gray-800 leading-relaxed z-10 relative">
+            <p className="text-lg text-[#0f1f1e]/65 leading-relaxed z-10 relative">
               تهدف رؤيتنا إلى تحويل تجارب المناسبات والحفلات إلى لحظات لا تُنسى، من خلال
               تقديم تجربة فريدة ومبتكرة للمستخدمين عبر بطاقات الدعوة الإلكترونية.
             </p>
@@ -132,16 +125,16 @@ export default function AboutPage() {
           </div>
 
           <div
-            className="bg-white p-10 md:p-12 rounded-3xl shadow-lg border border-gray-100 relative overflow-hidden group"
+            className="bg-white p-8 md:p-10 rounded-[1.75rem] border border-black/[0.06] relative overflow-hidden group"
             data-aos="fade-up"
             data-aos-delay="200"
           >
-            <div className="absolute -top-10 -left-10 w-44 h-44 bg-[#f0f4f3] rounded-full opacity-50 group-hover:scale-110 transition-transform" />
-            <h3 className="text-2xl font-bold text-[#52716b] mb-8 flex items-center gap-3 relative z-10">
+            
+            <h3 className="text-2xl font-black text-[#0f1f1e] mb-5 flex items-center gap-3 relative z-10">
               <FaHandshake className="text-xl" />
               مهمتنا
             </h3>
-            <p className="text-lg text-gray-800 leading-relaxed z-10 relative">
+            <p className="text-lg text-[#0f1f1e]/65 leading-relaxed z-10 relative">
               تتمثل مهمتنا في تقديم منصة سهلة الاستخدام ومبتكرة لإنشاء بطاقات دعوة
               إلكترونية فريدة وشخصية وتحقيق تواصل فعّال وأنيق بين المستخدمين وضيوفهم.
             </p>
@@ -153,20 +146,20 @@ export default function AboutPage() {
 
         <div data-aos="fade-up">
           <div className="text-center mb-16">
-            <h3 className="text-3xl font-bold text-[#1d2327] inline-block relative">أهدافنا</h3>
+            <h3 className="text-3xl md:text-4xl font-black text-[#0f1f1e]">أهدافنا</h3>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {APP_GOALS.map((item, index) => (
               <div
                 key={index}
-                className="bg-white p-8 rounded-2xl shadow-md border border-gray-100 text-center hover:border-[#52716b] transition-colors group"
+                className="bg-white p-7 rounded-[1.75rem] border border-black/[0.06] text-center hover:-translate-y-0.5 hover:shadow-[0_24px_50px_-24px_rgba(15,31,30,0.3)] transition-all group"
               >
-                <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-[#52716b] text-white mx-auto mb-6 group-hover:scale-110 transition-transform">
-                  <item.icon className="text-3xl" />
+                <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-[#0f1f1e] text-white mx-auto mb-5 group-hover:bg-[#52716b] transition-colors">
+                  <item.icon className="text-xl" />
                 </div>
-                <h4 className="text-xl font-semibold text-[#1d2327] mb-3">{item.title}</h4>
-                <p className="text-base text-gray-600 leading-relaxed">{item.desc}</p>
+                <h4 className="text-lg font-black text-[#0f1f1e] mb-2">{item.title}</h4>
+                <p className="text-[15px] text-[#0f1f1e]/55 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>

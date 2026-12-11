@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, use } from "react";
-import { GuestPortalView } from "@/components/guest/GuestPortalView";
+import { CustomGuestPortalView } from "@/components/guest/CustomGuestPortalView";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 
 export default function EventLoginCustomPage({
@@ -13,7 +13,7 @@ export default function EventLoginCustomPage({
 
   return (
     <Suspense fallback={<LoadingSpinner fullScreen text="جاري التحميل..." />}>
-      <GuestPortalView userCode={userCode} isCustom={true} />
+      <CustomGuestPortalView userCode={userCode} />
     </Suspense>
   );
 }

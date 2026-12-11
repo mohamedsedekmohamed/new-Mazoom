@@ -77,8 +77,12 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("event_user_id", String(eventUserId));
-      fd.append("sender_name", senderName);
+      if (isCustom) {
+        fd.append("custom_event_user_id", String(eventUserId));
+      } else {
+        fd.append("event_user_id", String(eventUserId));
+        fd.append("sender_name", senderName);
+      }
       fd.append("voice", audioBlob, "voice-message.wav");
 
       await mediaService.uploadVoiceGreeting(fd, isCustom);

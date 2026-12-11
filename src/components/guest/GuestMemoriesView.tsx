@@ -19,6 +19,7 @@ interface MemoriesApiPayload {
   memories?: MemoryItem[];
   data?: MemoryItem[];
   event_user_id?: number;
+  custom_user_id?: number | string;
 }
 
 interface GuestMemoriesViewProps {
@@ -58,9 +59,14 @@ export const GuestMemoriesView: React.FC<GuestMemoriesViewProps> = ({
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("images[]", file);
-      fd.append("event_user_id", String(eventUserId));
-      if (caption.trim()) fd.append("text", caption.trim());
+      if (isCustom) {
+        fd.append("images[0]", file);
+        fd.append("custom_user_id", String(data?.custom_user_id ?? ""));
+      } else {
+        fd.append("images[]", file);
+        fd.append("event_user_id", String(eventUserId));
+        fd.append("text", caption.trim());
+      }
 
       const endpoint = isCustom
         ? "/api/user/memories/send_custom_memories"
@@ -113,6 +119,7 @@ export const GuestMemoriesView: React.FC<GuestMemoriesViewProps> = ({
             )}
 
             <div className="flex gap-3">
+              {!isCustom && (
               <input
                 type="text"
                 value={caption}
@@ -120,6 +127,7 @@ export const GuestMemoriesView: React.FC<GuestMemoriesViewProps> = ({
                 placeholder="تعليق مختصر (اختياري)"
                 className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm"
               />
+              )}
               <Button
                 type="submit"
                 disabled={!file}

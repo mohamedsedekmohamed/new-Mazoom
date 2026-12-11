@@ -2,6 +2,7 @@
 import { extractEntity, extractPaginated } from "@/utils/apiResponse";
 import type {
   EventUserItem,
+  CustomGuestPortalResponse,
   GuestPortalResponse,
   PaginatedResponse,
   ScanDataResponse,
@@ -146,6 +147,12 @@ export const guestsService = {
     return data;
   },
 
+  /** Private invitation guest page: GET /custom_event_login/:userCode (flat custom-event-user object) */
+  getCustomGuestPortal: async (userCode: string): Promise<CustomGuestPortalResponse> => {
+    const { data } = await api.get<CustomGuestPortalResponse>(`/custom_event_login/${userCode}`);
+    return data;
+  },
+
   /** POST /new-save-event-user-action (RSVP Confirm/Refuse + Congratulation â€” standard events) */
   submitGuestRsvp: async (payload: {
     event_user_id: number;
@@ -171,7 +178,7 @@ export const guestsService = {
   ): Promise<{ message?: string }> => {
     const { data } = await api.post<{ message?: string }>(
       `/custom_event_confirm_count/${userId}`,
-      { count }
+      { confirm_count: count }
     );
     return data;
   },
@@ -182,7 +189,7 @@ export const guestsService = {
   ): Promise<{ message?: string }> => {
     const { data } = await api.post<{ message?: string }>(
       `/custom_event_applogize_count/${userId}`,
-      { count }
+      { apologize: count }
     );
     return data;
   },

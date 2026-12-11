@@ -47,20 +47,22 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f4f8] py-12 px-4 relative overflow-hidden" dir="rtl">
-      <div className="relative z-10 max-w-6xl mx-auto">
+    <div className="min-h-screen py-16 md:py-24 px-4 relative overflow-hidden" dir="rtl">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(55%_60%_at_50%_0%,rgba(82,113,107,0.14),transparent_70%)]" />
+      <div className="relative z-10 w-full sm:px-2 lg:px-6">
         <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl font-black text-gray-800 mb-4">لنتواصل معاً</h1>
-          <p className="text-gray-500 text-lg">
+          <p data-aos="fade-up" className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-[#52716b]"><span className="w-1.5 h-1.5 rounded-full bg-[#52716b]" />تواصل معنا</p>
+          <h1 data-aos="fade-up" className="text-4xl md:text-5xl font-black text-[#0f1f1e] mb-4">لنتواصل <span className="text-[#52716b]">معاً</span></h1>
+          <p data-aos="fade-up" data-aos-delay="120" className="text-gray-500 text-lg">
             سواء كان لديك سؤال أو تريد فقط إلقاء التحية، نحن هنا من أجلك.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-4 space-y-6">
-            <div className="bg-white p-6 rounded-3xl shadow-sm border border-white hover:shadow-md transition-shadow group">
+          <div className="lg:col-span-4 space-y-6" data-aos="fade-left">
+            <div className="bg-white p-6 rounded-[1.5rem] border border-black/[0.06] hover:border-black/15 transition-colors group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                <div className="w-12 h-12 bg-[#52716b]/10 rounded-2xl flex items-center justify-center text-[#52716b] group-hover:bg-[#52716b] group-hover:text-white transition-colors">
                   <PhoneCall size={24} />
                 </div>
                 <div>
@@ -72,9 +74,9 @@ export default function ContactPage() {
               </div>
             </div>
 
-            <div className="bg-white p-6 rounded-3xl shadow-sm border border-white hover:shadow-md transition-shadow group">
+            <div className="bg-white p-6 rounded-[1.5rem] border border-black/[0.06] hover:border-black/15 transition-colors group">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
                   <Mail size={24} />
                 </div>
                 <div>
@@ -85,7 +87,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-8 bg-white/90 backdrop-blur-lg p-8 md:p-10 rounded-[2.5rem] shadow-xl border border-white">
+          <div data-aos="fade-right" data-aos-delay="150" className="lg:col-span-8 bg-white p-7 md:p-10 rounded-[1.75rem] border border-black/[0.06]">
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="relative">
@@ -158,7 +160,7 @@ export default function ContactPage() {
                 whileTap={{ scale: 0.99 }}
                 type="submit"
                 disabled={loading}
-                className="w-full py-5 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all shadow-lg bg-gradient-to-r from-[#162d2c] to-[#273D3D] text-white disabled:opacity-60 cursor-pointer"
+                className="w-full py-5 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all shadow-lg bg-[#0f1f1e] hover:bg-[#52716b] text-white disabled:opacity-60 cursor-pointer"
               >
                 <span>{loading ? "جاري الإرسال..." : "إرسال الآن"}</span>
                 {!loading && <Send size={20} className="rotate-180" />}

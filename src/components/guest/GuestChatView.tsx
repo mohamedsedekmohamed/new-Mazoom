@@ -64,7 +64,7 @@ export const GuestChatView: React.FC<GuestChatViewProps> = ({
 
   const handleSend = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if ((!text.trim() && !file) || sending) return;
+    if ((!text.trim() && !(isCustom && file)) || sending) return;
 
     setSending(true);
     try {
@@ -73,9 +73,14 @@ export const GuestChatView: React.FC<GuestChatViewProps> = ({
         : "/api/user/chat/event_user_send_event_msg";
 
       const fd = new FormData();
-      fd.append("event_user_id", String(eventUserId));
-      if (text.trim()) fd.append("msg", text.trim());
-      if (file) fd.append("file", file);
+      if (isCustom) {
+        fd.append("custom_user_id", eventCode);
+        if (text.trim()) fd.append("msg", text.trim());
+        if (file) fd.append("image", file);
+      } else {
+        fd.append("event_user_id", String(eventUserId));
+        fd.append("msg", text.trim());
+      }
 
       await api.post(endpoint, fd);
       setText("");

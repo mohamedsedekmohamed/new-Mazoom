@@ -1,10 +1,16 @@
 "use client";
 
+import { CtaSection } from "@/components/landing/HomeSections";
 import { useLandingData } from "@/components/landing/LandingDataContext";
 import { PriceSection } from "@/components/landing/PriceSection";
 
 export default function PricingPage() {
   const { plans } = useLandingData();
 
-  return <PriceSection plans={plans} />;
+  return (
+    <div dir="rtl">
+      <PriceSection plans={plans} />
+      <CtaSection />
+    </div>
+  );
 }

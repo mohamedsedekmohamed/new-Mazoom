@@ -248,3 +248,16 @@ A = admin, E = employee, S = scan_employee.
 - [ ] Private send tab: copy link opens `event-login-custom/{uu_id}`; host voice messages load by `user_id`
 - [ ] Decide whether the event-user history page (old `/dashboard/event-user-history/:id`) is needed
 - [ ] `mediaService.sendInvitationBroadcast` has no callers left: remove it if nothing outside this scope needs it
+
+### 3.14 Public guest pages `(public-events)` — API parity
+
+| Route | Old file | Endpoints | Status |
+|---|---|---|---|
+| `/event-login/:code` | Eventlogin.jsx | GET `/event-login/:code`, POST `/new-save-event-user-action`, POST `/event_voice` (event_user_id, sender_name, voice) | Matched |
+| `/event-login-custom/:code` | Eventlogincustom.jsx | GET `/custom_event_login/:code`, POST `/custom_event_confirm_count/:id` `{confirm_count}`, `/custom_event_applogize_count/:id` `{apologize}`, `/custom_event_apologize_msg/:id` `{msg}`, `/custom_event_congratulation_msg/:id` `{msg}`, POST `/custom_event_voice` (custom_event_user_id, voice) | **Fixed**: the page reused the regular-event view (expected `event_user`, posted to `/new-save-event-user-action`). Now `CustomGuestPortalView.tsx`; service payload names corrected (`confirm_count`, `apologize` instead of `count`) |
+| `/chat/:id` | EventChat.jsx | GET `/api/user/chat/event_code_msgs/:id`, POST `event_user_send_event_msg` (event_user_id, msg) | **Fixed**: no longer sends a `file` field the old page never sent |
+| `/custom-chat/:id` | CustomEventChat.jsx | GET `/api/user/chat/custom_msgs/:id`, POST `event_user_send_custom_msg` (custom_user_id = URL id, msg, image) | **Fixed**: was sending `event_user_id` and `file` |
+| `/memories/:id` | memories.jsx | GET `/api/user/memories/event_code_memory/:id`, POST `send_memories` (images[], event_user_id, text) | Matched |
+| `/custom-memories/:id` | CustomMemories.jsx | GET `/api/user/memories/custom_memories/:id`, POST `send_custom_memories` (images[i], custom_user_id from GET) | **Fixed**: was sending `event_user_id` and `images[]` |
+
+Not verified against a real invitation code (none available); old memories page allowed several photos per upload, the new one sends one at a time.
