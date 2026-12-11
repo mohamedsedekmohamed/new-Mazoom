@@ -4,8 +4,6 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
-  Plus,
-  Sparkles,
   Users,
   UserCheck,
   Calendar,
@@ -62,30 +60,11 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5 text-primary">
-          <LayoutDashboard className="w-6 h-6" />
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-            {t.dashboard.overview}
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/dashboard/all-event/add"
-            className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.events.addEvent}</span>
-          </Link>
-          <Link
-            href="/dashboard/privateinvitations/add"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-primary/50"
-          >
-            <Sparkles className="w-4 h-4 text-primary" />
-            <span>{t.nav.privateInvitations}</span>
-          </Link>
-        </div>
+      <div className="flex items-center gap-2.5 text-primary">
+        <LayoutDashboard className="w-6 h-6" />
+        <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+          {t.dashboard.overview}
+        </h1>
       </div>
 
       {isLoading ? (

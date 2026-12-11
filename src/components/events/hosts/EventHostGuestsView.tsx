@@ -20,7 +20,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import { EVENT_HOSTS_KEYS, HOST_REPORT_CARDS, eventHostsService, type HostGuest } from "@/services/eventHosts.service";
@@ -55,8 +54,7 @@ type Dialog =
 
 /** Port of CradRouteItems/EventHostUsers.jsx — one host's report cards + guests with send actions */
 export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> = ({ eventId, hostId }) => {
-  const { role } = useAuth();
-  const canBulk = role !== "scan_employee";
+  const canBulk = true; // legacy EventHostUsers.jsx had no role checks
   const queryClient = useQueryClient();
 
   const [type, setType] = useState("all");

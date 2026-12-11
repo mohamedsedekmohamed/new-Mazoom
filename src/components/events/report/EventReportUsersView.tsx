@@ -64,7 +64,8 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   label,
 }) => {
   const { role } = useAuth();
-  const canBulk = role !== "scan_employee";
+  // legacy CradRouteItems pages had no role checks; only failed-sent-messages was admin/employee
+  const canBulk = cfg.path !== "faild_users" || role !== "scan_employee";
   const queryClient = useQueryClient();
   const has = (a: ReportBulkAction) => canBulk && cfg.bulk.includes(a);
 

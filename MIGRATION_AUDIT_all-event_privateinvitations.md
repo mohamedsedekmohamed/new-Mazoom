@@ -123,6 +123,27 @@ The card used to open the generic list. It now links to its own pages under `all
 | واتساب ميتا | Reply box missing (`POST /admin/send_message`). Messages used a `direction` field the API does not send, so everything looked incoming; `template_name` was ignored. Guest list stuck on page 1, no search. | Added the send box, `is_sent_by_me` sides, template label, search and paging. |
 | قائمة المدعوين, دخول المناسبة, الموقع, الباقة, الذكريات | Same endpoints as KwVistore / KwEnterEvent / Kwlocation / KwPackage / Kwmemories. | — |
 
+
+### 3.13 Roles (admin / employee / scan_employee) vs old `AppRoute.jsx` + `getRole()` checks
+
+A = admin, E = employee, S = scan_employee.
+
+| Page / feature | Old | New |
+|---|---|---|
+| all-event list, info/:id, privateinvitations list, information/:id | A, E, S | A, E, S ✓ |
+| all-event add/edit, privateinvitations add/edit | A, E | A, E ✓ |
+| Event lists: add, edit, delete, restore, bulk delete, employee/scan-employee info | hidden for S (employee info: A only) | same ✓ |
+| Add/edit forms: assistant field | hidden for E | same ✓ |
+| Event tabs hidden for S: الباقة, واتساب لينك, محادثات المدعوين, الذكريات, واتساب ميتا | hidden | same ✓ |
+| Private invitation tabs | no role filter | no role filter ✓ |
+| الموقع: update button | hidden for S | same ✓ |
+| إرسال الدعوات (events) for S | bulk buttons hidden; columns: control (QR basic, login), edit, Link, QR, refused, accepted, read, delivered, Meta sent, status, attendance count, seat, sent-from, mobile, name | **fixed:** الحالة and Meta-sent columns were hidden for S |
+| Report card "فشل الإرسال" (failed-sent-messages) | A, E | **fixed:** card not clickable for S |
+| Other report drill-downs (checkbox tables, messages, voices) | no role checks | **fixed:** bulk/delete were hidden for S |
+| أصحاب الحدث: list, guests, add, edit, info | A, E, S | A, E, S ✓ |
+| أصحاب الحدث: add-member | A, E | A, E ✓ (link hidden for S) |
+| Host guests page bulk actions | no role checks | **fixed:** were hidden for S |
+| Private event_host add / edit / info | A, E | A, E ✓ |
 ## 4. `/dashboard/privateinvitations`
 
 ### 4.1 List (`privateinvitations/page.tsx`)
@@ -197,6 +218,7 @@ The card used to open the generic list. It now links to its own pages under `all
 ---
 
 ## 6. Manual verification checklist
+- [ ] Roles (§3.13): sign in as scan_employee and check hidden tabs, the send table columns, and that report drill-downs allow bulk actions
 - [ ] QR tab: camera scan on a phone over https, then confirm entry (§3.12)
 - [ ] WhatsApp Meta tab: send a reply, check sides and template labels (§3.12)
 - [ ] Event hosts (§3.11): list, search, import Excel, delete, chat, add/edit host, add guests, and the host guests page with report-card filters, Excel and send actions

@@ -11,12 +11,12 @@ import React, {
 import type { FontSize, ThemeColor, ThemeColorConfig, ThemeContextType } from "@/types";
 
 export const THEME_COLOR_MAP: Record<ThemeColor, ThemeColorConfig> = {
-  blue: { primary: "#3b82f6", dark: "#2563eb" },
-  green: { primary: "#10b981", dark: "#059669" },
-  red: { primary: "#ef4444", dark: "#dc2626" },
-  purple: { primary: "#8b5cf6", dark: "#7c3aed" },
-  orange: { primary: "#f97316", dark: "#ea580c" },
-  teal: { primary: "#14b8a6", dark: "#0d9488" },
+  blue: { primary: "#3b82f6", dark: "#1d4ed8", light: "#60a5fa" },
+  green: { primary: "#10b981", dark: "#047857", light: "#34d399" },
+  red: { primary: "#ef4444", dark: "#b91c1c", light: "#f87171" },
+  purple: { primary: "#8b5cf6", dark: "#6d28d9", light: "#a78bfa" },
+  orange: { primary: "#f97316", dark: "#c2410c", light: "#fb923c" },
+  teal: { primary: "#14b8a6", dark: "#0f766e", light: "#2dd4bf" },
 };
 
 export const FONT_SIZE_MAP: Record<FontSize, string> = {
@@ -101,11 +101,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!mounted) return;
-    const { primary, dark } = THEME_COLOR_MAP[themeColor];
+    const { primary, dark, light } = THEME_COLOR_MAP[themeColor];
     const root = document.documentElement;
     root.style.setProperty("--color-primary", primary);
     root.style.setProperty("--color-primary-dark", dark);
-  }, [themeColor, mounted]);
+    // darker on light mode, lighter on dark mode, so hover is always visibly different from the base
+    root.style.setProperty("--color-primary-hover", isDark ? light : dark);
+  }, [themeColor, isDark, mounted]);
 
   useEffect(() => {
     if (!mounted) return;

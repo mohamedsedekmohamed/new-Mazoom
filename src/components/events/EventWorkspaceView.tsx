@@ -25,7 +25,6 @@ import { Badge } from "@/components/ui/Badge";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { EnterEventTab } from "@/components/events/workspace/EnterEventTab";
-import { EventChatAndCallTab } from "@/components/events/workspace/EventChatAndCallTab";
 import { EventEntryUsersTab } from "@/components/events/workspace/EventEntryUsersTab";
 import { GuestChatsTab } from "@/components/events/workspace/GuestChatsTab";
 import { WhatsappLinkChatTab } from "@/components/events/workspace/WhatsappLinkChatTab";
@@ -50,8 +49,7 @@ type WorkspaceTab =
   | "location"
   | "package"
   | "whatsapp"
-  | "memories"
-  | "chat";
+  | "memories";
 
 /**
  * Shared by all-event/info/:id and events/Info/:id (legacy EventKuwait/Info/Info.jsx served both).
@@ -89,7 +87,6 @@ export const EventWorkspaceView: React.FC<{ eventId: string; backHref?: string }
       { id: "memories", label: t.events.memories, icon: <Camera className="w-4 h-4" />, restrictedForScan: true },
       { id: "whatsapplink", label: "واتساب لينك", icon: <Link2 className="w-4 h-4" />, restrictedForScan: true },
       { id: "chats", label: "محادثات المدعوين", icon: <MessageSquare className="w-4 h-4" />, restrictedForScan: true },
-      { id: "chat", label: t.events.chats, icon: <MessageSquare className="w-4 h-4" />, restrictedForScan: true },
     ];
 
     if (role === "scan_employee") {
@@ -152,7 +149,6 @@ export const EventWorkspaceView: React.FC<{ eventId: string; backHref?: string }
       {activeTab === "package" && <EventPackageTab eventId={eventId} />}
       {activeTab === "whatsapp" && <WhatsappMetaTab eventId={eventId} />}
       {activeTab === "memories" && <EventMemoriesTab eventId={eventId} />}
-      {activeTab === "chat" && <EventChatAndCallTab />}
       {activeTab === "entry" && <EventEntryUsersTab eventId={eventId} />}
       {activeTab === "whatsapplink" && <WhatsappLinkChatTab eventId={eventId} />}
       {activeTab === "chats" && <GuestChatsTab eventId={eventId} />}

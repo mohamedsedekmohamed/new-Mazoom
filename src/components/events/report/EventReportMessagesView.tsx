@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Trash2 } from "lucide-react";
 import { ENV } from "@/constants/env";
-import { useAuth } from "@/context/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventReportsService, type EventMessageKind } from "@/services/eventReports.service";
 import { parseApiError } from "@/utils/apiError";
@@ -31,8 +30,7 @@ const Pager: React.FC<{ page: number; last: number; onChange: (p: number) => voi
  * message cards with checkboxes; delete = GET /admin/delete-event-messages/:id/{congratulation|event_message}.
  */
 export const EventReportMessagesView: React.FC<{ eventId: string; kind: EventMessageKind }> = ({ eventId, kind }) => {
-  const { role } = useAuth();
-  const canDelete = role !== "scan_employee";
+  const canDelete = true; // legacy message/voice pages had no role checks
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -129,8 +127,7 @@ export const EventReportMessagesView: React.FC<{ eventId: string; kind: EventMes
 
 /** Legacy CradRouteItems/Congratulationvoice.jsx (events): audio list + delete */
 export const EventReportVoicesView: React.FC<{ eventId: string; hostUserId?: string }> = ({ eventId, hostUserId }) => {
-  const { role } = useAuth();
-  const canDelete = role !== "scan_employee";
+  const canDelete = true; // legacy message/voice pages had no role checks
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [deleteId, setDeleteId] = useState<number | null>(null);

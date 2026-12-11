@@ -9,6 +9,7 @@ import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
 import type { CustomEventReport, EventUserItem, StandardEventReport } from "@/types";
 import { exportToExcel } from "@/utils/excelExport";
 import { cn } from "@/utils/helpers";
+import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
@@ -30,6 +31,7 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   eventId,
   isCustom = false,
 }) => {
+  const { role } = useAuth();
   const [selectedReport, setSelectedReport] = useState<{
     path: string;
     label: string;
@@ -105,10 +107,11 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
       { label: "تأكيد الويب", value: r.confirm_web_users ?? 0, drilldownPath: "confirmed-users-web-chat" },
       // legacy CradRouteItems/EventHost.jsx: its own pages (list, guests, add/edit, import, chat, call)
       { label: "أصحاب الحدث", value: r.event_host ?? 0, href: `/dashboard/all-event/info/${eventId}/event_host` },
-      { label: "فشل الإرسال", value: r.faild_send ?? 0, drilldownPath: "faild_users" },
+      // legacy route failed-sent-messages/:id: admin + employee only
+      { label: "فشل الإرسال", value: r.faild_send ?? 0, drilldownPath: role === "scan_employee" ? undefined : "faild_users" },
       { label: "تهنئة صوتية", value: r.congratulation_voice ?? 0, drilldownPath: "events/voice_msgs" },
     ];
-  }, [reportQuery.data, isCustom, eventId]);
+  }, [reportQuery.data, isCustom, eventId, role]);
 
   const activeData = selectedReport ? drilldownQuery.data : baseUsersQuery.data;
   const rows = activeData?.data ?? [];

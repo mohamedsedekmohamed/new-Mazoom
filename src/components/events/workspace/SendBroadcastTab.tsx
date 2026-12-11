@@ -295,17 +295,13 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         </div>
       ),
     },
-    ...(!isScan
-      ? [
-          {
-            header: "الحالة",
-            render: (r: SendEventUser) => {
-              const s = USER_STATUS[r.status ?? ""];
-              return <span className={cn("text-xs font-semibold", s?.className ?? "text-slate-500")}>{s?.label ?? r.status ?? "-"}</span>;
-            },
-          },
-        ]
-      : []),
+    {
+      header: "الحالة",
+      render: (r: SendEventUser) => {
+        const s = USER_STATUS[r.status ?? ""];
+        return <span className={cn("text-xs font-semibold", s?.className ?? "text-slate-500")}>{s?.label ?? r.status ?? "-"}</span>;
+      },
+    },
     { header: "scan", render: (r) => <YesNo value={r.scan} /> },
     { header: "وصول", render: (r) => <YesNo value={r.is_delivered} /> },
     ...(!isScan ? [{ header: "تذكر", render: (r: SendEventUser) => <YesNo value={r.remember ? "yes" : "no"} /> }] : []),
@@ -313,7 +309,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
     { header: "قبول", render: (r) => <YesNo value={r.is_accepted} /> },
     { header: "رفض", render: (r) => <YesNo value={r.is_refused} /> },
     { header: "QR", render: (r) => <YesNo value={r.qr_sent} /> },
-    ...(!isScan ? [{ header: "ميتا", render: (r: SendEventUser) => <YesNo value={r.is_sent} /> }] : []),
+    { header: "ميتا", render: (r: SendEventUser) => <YesNo value={r.is_sent} /> },
     { header: "Link", render: (r) => <YesNo value={r.is_new_sent === 1 || r.is_new_sent === "1" ? "yes" : "no"} /> },
     {
       header: "تعديل",
