@@ -108,7 +108,6 @@ export const sendEventsService = {
     post(`/admin/send-event-location/${uid}`, { phone_setting_id: phoneSettingId }),
   sendDetails: (uids: number[], phoneSettingId: string) =>
     post("/admin/event_user/sendEventDetailsMsg", { phone_setting_id: phoneSettingId, user_event_id: uids }),
-  markSent: (uid: number) => get(`/admin/is-send-event/${uid}`),
   accept: (uid: number, usersCount: number) => get(`/admin/accept-user-event/${uid}`, { users_count: usersCount }),
   refuse: (uid: number) => get(`/admin/refuse-user-event/${uid}`),
   verifyQr: (uid: number) => get(`/admin/qr-is-send/${uid}`),

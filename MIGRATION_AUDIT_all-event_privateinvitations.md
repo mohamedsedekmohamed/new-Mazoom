@@ -97,7 +97,31 @@ Now: `EventReportUsersView` is driven by a per-card config (`EVENT_REPORT_KINDS`
 
 Edit mobile = `POST update_event_users`. Reminder = `POST remember-users-to-event` (message, date, time, old/new, event file as `file2`).
 
-⚠️ **أصحاب الحدث (`event_host`)**: the old EventHost / EventHostUsers / EventHostItem pages (host list, Excel import, host report, add/edit host, add guest from host, per-host guest send actions, calls) are **not ported yet**. The card still shows the generic list.
+### 3.11 أصحاب الحدث (event hosts) vs `CradRouteItems/EventHost*.jsx` + `Iconroute/*EventHost*`
+
+The card used to open the generic list. It now links to its own pages under `all-event/info/[id]/event_host` (`services/eventHosts.service.ts`, `components/events/hosts/*`):
+
+| Route | Old page | APIs |
+|---|---|---|
+| `event_host` | EventHost.jsx | list `GET event_host/:id` (Item, page, search) · delete `DELETE event_host/:hostId` · Excel import `POST import_users` · chat `/api/admin/user_chat/messages\|send_message\|read_all` · voice call `/api/admin/user_chat/call/start\|end` |
+| `event_host/[hostId]` | EventHostUsers.jsx (and the report modal in EventHost.jsx) | `POST event_host/report` cards that filter `POST event_host/users` (type, page, search) · Excel `POST event_host/excel_users` · bulk: Meta, old/new design, custom, congratulation, delete · row: QR basic/new/download, location, accept/login (count), refuse, congratulation, apology, copy link |
+| `event_host/add` | AddEventHostItem.jsx | `POST event_host` (name, mobile_code, mobile, custom_invetaion, password, event_id) |
+| `event_host/[hostId]/edit` | EditEventHostItem.jsx | `PUT event_host/:hostId` (name, mobile, password optional) |
+| `event_host/[hostId]/info` | EventHostItem.jsx | `GET event_host/item/:hostId` |
+| `event_host/[hostId]/add-member` (admin, employee) | AddVistoreFromHost.jsx | `POST user_save_event_users`, one request per row |
+| `event_host/[hostId]/voices` | Congratulationvoice.jsx?user_id | `GET event_host/voice_msgs/:id?user_id` |
+
+⚠️ The voice-call button only starts and ends the call session through the API. Joining the audio (Agora in the old page) is not wired. The new app's existing chat tab has the same limit.
+
+**Rule applied:** pages that were commented out or not routed in the old `AppRoute.jsx` are not ported: `EditVistoreFromHost.jsx`, `Reminders.jsx` (card commented out), the send tab's "إرسال دعوة / تم الإرسال" row action (commented out, now removed) and its bulk reminder button.
+
+### 3.12 Workspace tabs re-check (QR scanner, WhatsApp Meta, others)
+
+| Tab | Finding | Fix |
+|---|---|---|
+| ماسح QR | No camera: only a USB barcode reader or typed code worked. (The old Scanner.jsx was the same, but users expect the camera.) | New `CameraQrScanner` (back camera + browser BarcodeDetector) feeds the same `scan_data` → `scan_qr` flow. Shows family name and mobile like the old page. Camera needs https and Chrome/Edge/Android; Safari/Firefox show a message and keep the reader/manual input. |
+| واتساب ميتا | Reply box missing (`POST /admin/send_message`). Messages used a `direction` field the API does not send, so everything looked incoming; `template_name` was ignored. Guest list stuck on page 1, no search. | Added the send box, `is_sent_by_me` sides, template label, search and paging. |
+| قائمة المدعوين, دخول المناسبة, الموقع, الباقة, الذكريات | Same endpoints as KwVistore / KwEnterEvent / Kwlocation / KwPackage / Kwmemories. | — |
 
 ## 4. `/dashboard/privateinvitations`
 
@@ -173,6 +197,9 @@ Edit mobile = `POST update_event_users`. Reminder = `POST remember-users-to-even
 ---
 
 ## 6. Manual verification checklist
+- [ ] QR tab: camera scan on a phone over https, then confirm entry (§3.12)
+- [ ] WhatsApp Meta tab: send a reply, check sides and template labels (§3.12)
+- [ ] Event hosts (§3.11): list, search, import Excel, delete, chat, add/edit host, add guests, and the host guests page with report-card filters, Excel and send actions
 - [ ] Report cards (§3.10): each card loads, its checkboxes and bulk buttons match the table, Excel downloads, editing a mobile saves, reminder time saves in `YYYY-MM-DD HH:mm:ss`, and scan_employee sees no bulk buttons
 - [ ] Event add/edit: user search finds users; a saved event re-opens with the user label filled
 - [ ] Event edit: removing an image/video/PDF actually clears it (`deleted_*` flags); keeping it doesn't

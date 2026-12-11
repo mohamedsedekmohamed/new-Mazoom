@@ -207,6 +207,9 @@ export interface ScanDataResponse {
   user_name?: string;
   name?: string;
   mobile?: string;
+  /** legacy Scanner.jsx fields */
+  user_mobile?: string;
+  event_family_name?: string;
   available?: number;
   users_count?: number;
   message?: string;

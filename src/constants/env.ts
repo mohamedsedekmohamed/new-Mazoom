@@ -4,7 +4,7 @@ export const ENV = {
     "https://mazoom.online",
   GOOGLE_MAPS_API_KEY:
     process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ||
-    "AIzaSyDebDjdUGeUnEx_SWVXKCp0fl3Omvl4TZI",
+    "AIzaSyA0WT42hu0Wl2fnpL8NXolSwD_7QgK_Jew",
   PUSHER_APP_KEY:
     process.env.NEXT_PUBLIC_PUSHER_APP_KEY ||
     "239duDE3289768hggdorkxsmFS234521",

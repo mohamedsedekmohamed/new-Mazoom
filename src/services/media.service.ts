@@ -16,6 +16,16 @@ export const MEDIA_KEYS = {
   messages: (userId: string | number) => ["chat", "messages", String(userId)] as const,
 };
 
+export interface WattsChatMessage {
+  id?: number;
+  phone?: string;
+  message?: string | null;
+  template_name?: string | null;
+  /** 1 = sent by us (admin / template), 0 = reply from the guest */
+  is_sent_by_me?: number | boolean;
+  created_at?: string;
+}
+
 export const mediaService = {
   /** Voice greeting upload (Public Guest Portal) */
   uploadVoiceGreeting: async (
@@ -128,13 +138,14 @@ export const mediaService = {
    * GET /admin/watts_chat
    * Fetch WhatsApp Meta conversation history for a guest phone number.
    */
-  getWattsChat: async (params: {
-    phone: string;
-    phone_numer_id: string | number;
-  }): Promise<Array<{ id?: number; message?: string; text?: string; direction?: string; created_at?: string }>> => {
-    const { data } = await api.get<{
-      data?: Array<{ id?: number; message?: string; text?: string; direction?: string; created_at?: string }>;
-    }>("/admin/watts_chat", { params });
+  /** GET /admin/watts_chat?phone&phone_numer_id — Meta WhatsApp conversation with one number */
+  getWattsChat: async (params: { phone: string; phone_numer_id: string | number }): Promise<WattsChatMessage[]> => {
+    const { data } = await api.get<{ data?: WattsChatMessage[] }>("/admin/watts_chat", { params });
     return data.data ?? [];
+  },
+
+  /** POST /admin/send_message { phone, phone_numer_id, message } — legacy KwWhatsapp.jsx reply box */
+  sendWattsMessage: async (payload: { phone: string; phone_numer_id: string | number; message: string }): Promise<void> => {
+    await api.post("/admin/send_message", payload);
   },
 };

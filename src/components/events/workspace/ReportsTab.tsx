@@ -103,7 +103,8 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
       { label: "رسائل الاعتذار", value: r.apologize_msgs ?? 0, drilldownPath: "event-messages" },
       { label: "عدم الحضور", value: r.not_attend ?? 0, drilldownPath: "non-attendance-event-details" },
       { label: "تأكيد الويب", value: r.confirm_web_users ?? 0, drilldownPath: "confirmed-users-web-chat" },
-      { label: "أصحاب الحدث", value: r.event_host ?? 0, drilldownPath: "event_host" },
+      // legacy CradRouteItems/EventHost.jsx: its own pages (list, guests, add/edit, import, chat, call)
+      { label: "أصحاب الحدث", value: r.event_host ?? 0, href: `/dashboard/all-event/info/${eventId}/event_host` },
       { label: "فشل الإرسال", value: r.faild_send ?? 0, drilldownPath: "faild_users" },
       { label: "تهنئة صوتية", value: r.congratulation_voice ?? 0, drilldownPath: "events/voice_msgs" },
     ];

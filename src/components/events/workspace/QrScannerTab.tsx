@@ -9,6 +9,7 @@ import type { ScanDataResponse, ScanQrResponse } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { CameraQrScanner } from "@/components/events/workspace/CameraQrScanner";
 
 export const QrScannerTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   eventId,
@@ -111,8 +112,12 @@ export const QrScannerTab: React.FC<{ eventId: string; isCustom?: boolean }> = (
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        استخدم قارئ الباركود الموصول بالجهاز أو أدخل رقم الـ QR يدوياً للتحقق وتسجيل الحضور.
+        امسح الكود بالكاميرا، أو استخدم قارئ الباركود الموصول بالجهاز، أو أدخل رقم الـ QR يدوياً.
       </p>
+
+      {!scanDetails && (
+        <CameraQrScanner onDetected={extractAndLookup} disabled={lookupMutation.isPending} />
+      )}
 
       {!scanDetails ? (
         <form
@@ -146,6 +151,12 @@ export const QrScannerTab: React.FC<{ eventId: string; isCustom?: boolean }> = (
               <p className="text-sm font-bold text-slate-800 dark:text-white">
                 {scanDetails.user_name || scanDetails.name || `QR #${scannedId}`}
               </p>
+              {scanDetails.event_family_name && (
+                <p className="text-xs text-slate-500">العائلة: {scanDetails.event_family_name}</p>
+              )}
+              {(scanDetails.user_mobile || scanDetails.mobile) && (
+                <p className="text-xs text-slate-500" dir="ltr">{scanDetails.user_mobile || scanDetails.mobile}</p>
+              )}
               <p className="text-xs text-slate-500">
                 المتاح للدخول: {scanDetails.available ?? 0}
               </p>

@@ -234,7 +234,6 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
             onClick: () => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, [row.id]) }),
           },
           { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
-          { label: "تم الإرسال", icon: <Check className="w-4 h-4" />, onClick: () => confirm("تحديد كمرسل", "هل تريد تحديد الدعوة كمرسلة؟", () => sendEventsService.markSent(row.id)) },
         ],
       },
       {
