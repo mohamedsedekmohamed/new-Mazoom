@@ -1,0 +1,465 @@
+import { api } from "@/lib/axios";
+import { extractEntity, extractPaginated } from "@/utils/apiResponse";
+import type {
+  AssistantAttendanceReport,
+  AssistantItem,
+  AssistantLocationLog,
+  AttendanceRecord,
+  ClientUserItem,
+  ContactMessageItem,
+  CountryItem,
+  CurrencyItem,
+  DesignItem,
+  ManagerItem,
+  MobileCodeItem,
+  NegotiationDetail,
+  NegotiationItem,
+  PackageItem,
+  PaginatedResponse,
+  PaymentMethodItem,
+  PhoneSettingItem,
+  PricingItem,
+  RedeemPointItem,
+  RedeemPointsResponse,
+  ReservationItem,
+  SubscriberItem,
+  SystemSettings,
+  UserCreateListsResponse,
+  UserOrderItem,
+  UseItem,
+} from "@/types";
+
+export const ADMIN_KEYS = {
+  resource: (key: string, page?: number, search?: string) =>
+    ["admin", key, { page, search }] as const,
+  detail: (key: string, id: string | number) => ["admin", key, "detail", String(id)] as const,
+  settings: ["admin", "settings"] as const,
+};
+
+function createCrudResource<TItem>(
+  baseEndpoint: string,
+  options: {
+    arrayKey?: string;
+    updateMethod?: "put" | "post";
+    deleteStyle?: "delete" | "destroy_get";
+  } = {}
+) {
+  const { arrayKey, updateMethod = "put", deleteStyle = "delete" } = options;
+
+  return {
+    list: async (page = 1, search = ""): Promise<PaginatedResponse<TItem>> => {
+      const { data } = await api.get<Record<string, unknown>>(baseEndpoint, {
+        params: { page, ...(search ? { search } : {}) },
+      });
+      if (Array.isArray(data)) {
+        return { data: data as TItem[] };
+      }
+      return extractPaginated<TItem>(data, arrayKey);
+    },
+
+    getById: async (id: string | number): Promise<TItem> => {
+      const { data } = await api.get<Record<string, unknown>>(`${baseEndpoint}/${id}`);
+      return extractEntity<TItem & object>(data);
+    },
+
+    create: async (payload: FormData | Record<string, unknown>): Promise<TItem> => {
+      const { data } = await api.post<{ data?: TItem } & TItem>(baseEndpoint, payload);
+      return data.data ?? data;
+    },
+
+    update: async (id: string | number, payload: FormData | Record<string, unknown>): Promise<TItem> => {
+      if (updateMethod === "post") {
+        const { data } = await api.post<{ data?: TItem } & TItem>(
+          `${baseEndpoint}/${id}`,
+          payload
+        );
+        return data.data ?? data;
+      }
+      const { data } = await api.put<{ data?: TItem } & TItem>(
+        `${baseEndpoint}/${id}`,
+        payload
+      );
+      return data.data ?? data;
+    },
+
+    destroy: async (id: string | number): Promise<void> => {
+      if (deleteStyle === "destroy_get") {
+        await api.get(`${baseEndpoint}/destroy/${id}`);
+        return;
+      }
+      await api.delete(`${baseEndpoint}/${id}`);
+    },
+
+    multiDelete: async (items: Array<string | number>): Promise<void> => {
+      await api.post(`${baseEndpoint}/multi_delete`, { items });
+    },
+  };
+}
+
+export const adminService = {
+  managers: createCrudResource<ManagerItem>("/admin/manager", {
+    arrayKey: "admins",
+    updateMethod: "put",
+    deleteStyle: "delete",
+  }),
+  users: {
+    ...createCrudResource<ClientUserItem>("/admin/users", {
+      arrayKey: "Item",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    multiDelete: async (items: Array<string | number>): Promise<void> => {
+      const fd = new FormData();
+      items.forEach((id, idx) => fd.append(`items[${idx}]`, String(id)));
+      await api.post("/admin/delete_selected_users", fd);
+    },
+    getEventHostPass: async (
+      id: string | number
+    ): Promise<{ name?: string; pass?: string } | null> => {
+      const { data } = await api.get<{ Item?: { name?: string; pass?: string } }>(
+        `/admin/event_host/item/${id}`
+      );
+      return data.Item ?? null;
+    },
+    getUserOrders: async (
+      userId: string | number
+    ): Promise<{ user?: ClientUserItem; orders: UserOrderItem[]; offers: UserCreateListsResponse["offers"]; currencies: CurrencyItem[] }> => {
+      const { data } = await api.get<{
+        Item?: ClientUserItem & {
+          orders?: UserOrderItem[];
+          offers?: UserCreateListsResponse["offers"];
+          currencies?: CurrencyItem[];
+        };
+      }>(`/admin/users/${userId}`);
+      return {
+        user: data.Item,
+        orders: data.Item?.orders ?? [],
+        offers: data.Item?.offers ?? [],
+        currencies: data.Item?.currencies ?? [],
+      };
+    },
+    getCreateLists: async (): Promise<UserCreateListsResponse> => {
+      const { data } = await api.get<UserCreateListsResponse>("/admin/users/create");
+      return data;
+    },
+    saveOrder: async (fd: FormData): Promise<void> => {
+      await api.post("/admin/save-order", fd);
+    },
+    editOrder: async (fd: FormData): Promise<void> => {
+      await api.post("/admin/edit-order", fd);
+    },
+    deleteOrder: async (id: string | number): Promise<void> => {
+      await api.get(`/admin/user-invoice/destroy/${id}`);
+    },
+  },
+  assistants: {
+    ...createCrudResource<AssistantItem>("/admin/assistant", {
+      arrayKey: "assistants",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    getLocations: async (
+      userId: string | number,
+      page = 1
+    ): Promise<PaginatedResponse<AssistantLocationLog>> => {
+      const { data } = await api.get<unknown>("/admin/attendance_data", {
+        params: { user_id: userId, page },
+      });
+      return extractPaginated<AssistantLocationLog>(data, "items");
+    },
+    getAttendanceReport: async (payload: {
+      month: string;
+      user_id?: string | number;
+    }): Promise<AssistantAttendanceReport> => {
+      const { data } = await api.post<AssistantAttendanceReport>(
+        "/admin/attendance_report",
+        payload
+      );
+      return data;
+    },
+  },
+  attendance: {
+    ...createCrudResource<AttendanceRecord>("/admin/attendance", {
+      arrayKey: "items",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    getUsersList: async (): Promise<Array<{ id: number; name: string }>> => {
+      const { data } = await api.get<{
+        scan_employee?: Array<{ id: number; name: string }>;
+        items?: Array<{ id: number; name: string }>;
+        users?: Array<{ id: number; name: string }>;
+      }>("/admin/attendance/users_list");
+      return data.scan_employee ?? data.items ?? data.users ?? [];
+    },
+    getUserAttendance: async (userId: string | number): Promise<{ data: AttendanceRecord[]; meta?: unknown }> => {
+      const { data } = await api.post<{
+        items?: {
+          current_page: number;
+          data: AttendanceRecord[];
+          total: number;
+          last_page: number;
+          per_page: number;
+        };
+      }>("/admin/attendance/user_attendance", { user_id: userId });
+      return {
+        data: data.items?.data ?? [],
+        meta: data.items,
+      };
+    },
+  },
+  attendanceData: {
+    ...createCrudResource<AttendanceRecord>("/admin/attendance_data", {
+      arrayKey: "items",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    getItemById: async (
+      id: string | number
+    ): Promise<{ id: number; router_ip?: string; locations?: Array<{ lat: number; lng: number }> }> => {
+      const { data } = await api.get<{
+        item?: { id: number; router_ip?: string; locations?: Array<{ lat: number; lng: number }> };
+      }>(`/admin/attendance_data/${id}`);
+      return data.item ?? { id: Number(id), router_ip: "", locations: [] };
+    },
+    updatePut: async (
+      id: string | number,
+      payload: { router_ip: string; locations: Array<{ lat: number; lng: number }> }
+    ): Promise<void> => {
+      await api.put(`/admin/attendance_data/${id}`, payload);
+    },
+  },
+  packages: createCrudResource<PackageItem>("/admin/packages", {
+    arrayKey: "packages",
+    updateMethod: "post",
+    deleteStyle: "delete",
+  }),
+  pricing: {
+    ...createCrudResource<PricingItem>("/admin/pricing", {
+      arrayKey: "success",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    listWithCurrencies: async (): Promise<{ items: PricingItem[]; currencies: CurrencyItem[] }> => {
+      const { data } = await api.get<{ success?: PricingItem[]; currencies?: CurrencyItem[] }>("/admin/pricing");
+      return {
+        items: data.success ?? [],
+        currencies: data.currencies ?? [],
+      };
+    },
+  },
+  reservations: {
+    ...createCrudResource<ReservationItem>("/admin/reservation", {
+      arrayKey: "Item",
+      updateMethod: "post",
+      deleteStyle: "delete",
+    }),
+    multiDelete: async (items: Array<string | number>): Promise<void> => {
+      await Promise.all(items.map((id) => api.delete(`/admin/reservation/${id}`)));
+    },
+    sendToPaid: async (payload: {
+      reservation_id: number;
+      mobile?: string;
+      message?: string;
+    }): Promise<void> => {
+      await api.post("/admin/send_reservation_to_paid", payload);
+    },
+    sendInfoToUser: async (payload: { reservation_id: number }): Promise<void> => {
+      await api.post("/admin/send_reservation_info_to_user", payload);
+    },
+  },
+  currencies: createCrudResource<CurrencyItem>("/admin/currency", {
+    arrayKey: "currenies",
+    updateMethod: "put",
+    deleteStyle: "delete",
+  }),
+  countries: {
+    ...createCrudResource<CountryItem>("/admin/country", {
+      arrayKey: "items",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    changeStatus: async (id: string | number): Promise<void> => {
+      await api.patch(`/admin/country/change_status/${id}`);
+    },
+  },
+  phoneSettings: {
+    ...createCrudResource<PhoneSettingItem>("/admin/phone_setting", {
+      arrayKey: "items",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    getCountryLists: async (): Promise<Array<{ id: number; name: string }>> => {
+      const { data } = await api.get<{ items?: Array<{ id: number; name: string }> }>(
+        "/admin/phone_setting/lists"
+      );
+      return data.items ?? [];
+    },
+    changeStatus: async (id: string | number): Promise<void> => {
+      await api.patch(`/admin/phone_setting/change_status/${id}`);
+    },
+  },
+ 
+  payments: {
+    listPending: async (page = 1, search = ""): Promise<PaginatedResponse<PaymentMethodItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/pending_payments", {
+        params: { page, ...(search ? { search } : {}) },
+      });
+      return extractPaginated<PaymentMethodItem>(data, "pending_payment");
+    },
+    listHistory: async (page = 1, search = ""): Promise<PaginatedResponse<PaymentMethodItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/history_payments", {
+        params: { page, ...(search ? { search } : {}) },
+      });
+      return extractPaginated<PaymentMethodItem>(data, "history_payments");
+    },
+    updateStatus: async (id: number, status: "approve" | "reject"): Promise<void> => {
+      await api.put(`/admin/status_payment/${id}`, {}, { params: { is_paid: status } });
+    },
+  },
+  negotiations: {
+    ...createCrudResource<NegotiationItem>("/admin/negotation", {
+      arrayKey: "negotation",
+      updateMethod: "post",
+      deleteStyle: "delete",
+    }),
+    destroy: async (id: string | number): Promise<void> => {
+      await api.delete(`/admin/negotation/delete/${id}`);
+    },
+    getItem: async (id: string | number): Promise<NegotiationDetail> => {
+      const { data } = await api.get<NegotiationDetail>(`/admin/negotation/item/${id}`);
+      return extractEntity<NegotiationDetail>(data);
+    },
+    updateStatus: async (id: string | number, fd: FormData): Promise<void> => {
+      await api.post(`/admin/negotation/status/${id}`, fd);
+    },
+  },
+  negotiationHistory: {
+    list: async (page = 1, search = ""): Promise<PaginatedResponse<NegotiationItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/negotation/history", {
+        params: { page, ...(search ? { search } : {}) },
+      });
+      return extractPaginated<NegotiationItem>(data, "negotation");
+    },
+    destroy: async (id: number): Promise<void> => {
+      await api.delete(`/admin/negotation/delete/${id}`);
+    },
+  },
+  appDesigns: createCrudResource<DesignItem>("/admin/desgins", {
+    arrayKey: "Items",
+    updateMethod: "post",
+    deleteStyle: "delete",
+  }),
+  webDesigns: createCrudResource<DesignItem>("/admin/web_desgins", {
+    arrayKey: "Items",
+    updateMethod: "post",
+    deleteStyle: "delete",
+  }),
+  mobileCodes: {
+    ...createCrudResource<MobileCodeItem>("/admin/mobile_codes", {
+      arrayKey: "Item",
+      updateMethod: "put",
+      deleteStyle: "delete",
+    }),
+    getCurrencies: async (): Promise<CurrencyItem[]> => {
+      const { data } = await api.get<{ currencies?: CurrencyItem[] }>("/admin/mobile_codes/currencies");
+      return data.currencies ?? [];
+    },
+    multiDelete: async (items: Array<string | number>): Promise<void> => {
+      await api.post("/admin/mobile_codes/multi_delete", { items });
+    },
+  },
+  uses: createCrudResource<UseItem>("/admin/uses", {
+    arrayKey: "Items",
+    updateMethod: "put",
+    deleteStyle: "delete",
+  }),
+  subscribers: {
+    ...createCrudResource<SubscriberItem>("/admin/subscribers", {
+      arrayKey: "Item",
+      deleteStyle: "destroy_get",
+    }),
+    markSeen: async (id: string | number): Promise<void> => {
+      await api.get(`/admin/subscribers/seen/${id}`);
+    },
+    multiDelete: async (items: Array<string | number>): Promise<void> => {
+      await api.post("/admin/subscribers/multi_delete", { items });
+    },
+  },
+  messages: {
+    ...createCrudResource<ContactMessageItem>("/admin/messages", {
+      arrayKey: "Item",
+      deleteStyle: "destroy_get",
+    }),
+    markSeen: async (id: string | number): Promise<void> => {
+      await api.get(`/admin/messages/seen/${id}`);
+    },
+  },
+  settings: {
+    get: async (): Promise<SystemSettings> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/setting");
+      return extractEntity<SystemSettings>(data, ["Setting", "setting"]);
+    },
+    update: async (payload: SystemSettings | FormData): Promise<SystemSettings> => {
+      const { data } = await api.post<Record<string, unknown>>("/admin/setting", payload);
+      return extractEntity<SystemSettings>(data, ["Setting", "setting"]);
+    },
+  },
+  employeeAttendance: {
+    getList: async (): Promise<AttendanceRecord[]> => {
+      const { data } = await api.get<{
+        items?: AttendanceRecord[];
+        data?: AttendanceRecord[];
+        attendance?: AttendanceRecord[];
+      }>("/admin/attendance_list");
+      return data.items ?? data.attendance ?? data.data ?? [];
+    },
+    checkIn: async (formData: FormData): Promise<{ message?: string }> => {
+      const { data } = await api.post<{ message?: string }>("/admin/employee_attend", formData);
+      return data;
+    },
+    checkOut: async (formData: FormData): Promise<{ message?: string }> => {
+      const { data } = await api.post<{ message?: string }>(
+        "/admin/employee_departure",
+        formData
+      );
+      return data;
+    },
+  },
+  redeemPoints: {
+    get: async (): Promise<RedeemPointsResponse> => {
+      const { data } = await api.get<RedeemPointsResponse>("/admin/redeem_points");
+      return data;
+    },
+    upsert: async (payload: { point: number; wallet: Array<{ mony: number; currency_id: number }> }): Promise<RedeemPointItem> => {
+      const { data } = await api.post<{ Item: RedeemPointItem }>("/admin/redeem_points", payload);
+      return data.Item;
+    },
+  },
+  dashboard: {
+    getOverview: async (): Promise<{
+      scan_employees: number;
+      employees: number;
+      users: number;
+      close_event: number;
+      current_event: number;
+      un_close_event: number;
+      deleted_events: number;
+      deleted_custom_events: number;
+      custom_events: number;
+    }> => {
+      const { data } = await api.get<{
+        scan_employees: number;
+        employees: number;
+        users: number;
+        close_event: number;
+        current_event: number;
+        un_close_event: number;
+        deleted_events: number;
+        deleted_custom_events: number;
+        custom_events: number;
+      }>("/admin/dashboard");
+      return data;
+    },
+  },
+};

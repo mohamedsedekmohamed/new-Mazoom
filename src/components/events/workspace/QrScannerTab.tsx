@@ -1,0 +1,195 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { CheckCircle2, QrCode, RotateCcw, ScanLine } from "lucide-react";
+import { guestsService } from "@/services/guests.service";
+import type { ScanDataResponse, ScanQrResponse } from "@/types";
+import { parseApiError } from "@/utils/apiError";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+
+export const QrScannerTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
+  eventId,
+  isCustom = false,
+}) => {
+  const [manualCode, setManualCode] = useState("");
+  const [scannedId, setScannedId] = useState<string | null>(null);
+  const [scanDetails, setScanDetails] = useState<ScanDataResponse | null>(null);
+  const [usersCount, setUsersCount] = useState(1);
+  const [lastResult, setLastResult] = useState<ScanQrResponse | null>(null);
+
+  const resetScanner = useCallback(() => {
+    setScannedId(null);
+    setScanDetails(null);
+    setManualCode("");
+    setUsersCount(1);
+  }, []);
+
+  const lookupMutation = useMutation({
+    mutationFn: (qrId: string) => guestsService.fetchScanData(qrId, isCustom),
+    onSuccess: (res, qrId) => {
+      if (Number(res.event_id) !== Number(eventId)) {
+        toast.error("هذا الكود لا يخص هذه الفعالية!");
+        resetScanner();
+        return;
+      }
+      setScannedId(qrId);
+      setScanDetails(res);
+      setUsersCount(Math.max(1, res.available ?? 1));
+    },
+    onError: (err) => {
+      toast.error(parseApiError(err, "فشل في جلب بيانات الكود").message);
+      resetScanner();
+    },
+  });
+
+  const confirmMutation = useMutation({
+    mutationFn: () => {
+      if (!scannedId) throw new Error("No QR scanned");
+      if (usersCount <= 0) throw new Error("يجب اختيار عدد أكبر من صفر");
+      return guestsService.scanQrCode(
+        {
+          qr_id: scannedId,
+          users_count: usersCount,
+        },
+        isCustom
+      );
+    },
+    onSuccess: (res) => {
+      setLastResult(res);
+      toast.success(res.message || "تم تسجيل الدخول بنجاح");
+      resetScanner();
+    },
+    onError: (err) => toast.error(parseApiError(err).message),
+  });
+
+  const extractAndLookup = useCallback(
+    (rawValue: string) => {
+      const match = rawValue.trim().match(/(\d+)$/);
+      if (!match || !match[0]) {
+        toast.error("QR غير صالح");
+        return;
+      }
+      lookupMutation.mutate(match[0]);
+    },
+    [lookupMutation]
+  );
+
+  // Hardware keyboard-emulated QR barcode scanner support
+  useEffect(() => {
+    let buffer = "";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      if (scannedId) return;
+
+      if (e.key === "Enter") {
+        if (buffer.trim()) {
+          extractAndLookup(buffer);
+        }
+        buffer = "";
+      } else if (e.key.length === 1) {
+        buffer += e.key;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [scannedId, extractAndLookup]);
+
+  return (
+    <div className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-6 shadow-sm space-y-5">
+      <div className="flex items-center gap-2.5 text-primary">
+        <QrCode className="w-6 h-6" />
+        <h2 className="text-lg font-bold text-slate-800 dark:text-white">
+          ماسح بطاقات الدخول (QR Scanner)
+        </h2>
+      </div>
+
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        استخدم قارئ الباركود الموصول بالجهاز أو أدخل رقم الـ QR يدوياً للتحقق وتسجيل الحضور.
+      </p>
+
+      {!scanDetails ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!manualCode.trim() || lookupMutation.isPending) return;
+            extractAndLookup(manualCode);
+          }}
+          className="space-y-4"
+        >
+          <Input
+            label="رمز / رقم الـ QR"
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            placeholder="امسح الكود أو أدخل الرقم..."
+            required
+          />
+          <Button
+            type="submit"
+            isLoading={lookupMutation.isPending}
+            leftIcon={<ScanLine className="w-4 h-4" />}
+            className="w-full"
+          >
+            جلب بيانات الدعوة
+          </Button>
+        </form>
+      ) : (
+        <div className="space-y-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-bold text-slate-800 dark:text-white">
+                {scanDetails.user_name || scanDetails.name || `QR #${scannedId}`}
+              </p>
+              <p className="text-xs text-slate-500">
+                المتاح للدخول: {scanDetails.available ?? 0}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={resetScanner}
+              leftIcon={<RotateCcw className="w-4 h-4" />}
+            >
+              مسح آخر
+            </Button>
+          </div>
+
+          <Input
+            label="عدد الحاضرين للدخول"
+            type="number"
+            min={1}
+            max={Math.max(1, scanDetails.available ?? 99)}
+            value={usersCount}
+            onChange={(e) => setUsersCount(Math.max(1, Number(e.target.value) || 1))}
+          />
+
+          <Button
+            onClick={() => confirmMutation.mutate()}
+            isLoading={confirmMutation.isPending}
+            className="w-full"
+            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+          >
+            تأكيد دخول الضيف
+          </Button>
+        </div>
+      )}
+
+      {lastResult && (
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 flex items-start gap-3">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-bold text-emerald-800 dark:text-emerald-300">
+              {lastResult.message || "تم تسجيل الدخول بنجاح"}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

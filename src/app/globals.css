@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-surface="dashboard"].dark, [data-surface="dashboard"].dark *));
+
+@theme {
+  /* @system Casher neutral grayscale/black slate overrides for crisp true dark mode */
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f5f5f5;
+  --color-slate-200: #e5e5e5;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #a3a3a3;
+  --color-slate-500: #737373;
+  --color-slate-600: #525252;
+  --color-slate-700: #262626;
+  --color-slate-800: #171717;
+  --color-slate-900: #0a0a0a;
+  --color-slate-950: #000000;
+
+  /* Dynamic Dashboard Theme Tokens (overridden dynamically on [data-surface="dashboard"]) */
+  --color-primary: #3b82f6;
+  --color-primary-dark: #2563eb;
+  --color-primary-hover: #2563eb;
+
+  /* @mazoom Fixed Landing Brand Tokens (never mutated by Dashboard customizer) */
+  --color-one: #162d2c;
+  --color-two: #273D3D;
+  --color-bgone: #ECFDF5;
+  --color-bgtwo: #00C950;
+  --color-bgthree: #FB2C36;
+  --color-bgfour: #B9F8CF;
+  --color-bgfive: #FFA2A2;
+  --color-bgsix: #7BF1A8;
+  --color-bgseven: #DCFCE7;
+  --color-brone: #90A1B9;
+}
+
+@layer base {
+  :root {
+    --color-primary: #3b82f6;
+    --color-primary-dark: #2563eb;
+    --font-size-base: 16px;
+    font-family: var(--font-cairo), 'Cairo', sans-serif;
+  }
+
+  html {
+    font-size: 16px;
+  }
+
+  /* Dashboard & Auth surface inherits user-selected font scale */
+  html[data-surface="dashboard"] {
+    font-size: var(--font-size-base, 16px);
+  }
+
+  /* Landing & Public Guest Portal surface stays fixed at 16px and light brand styling */
+  html[data-surface="landing"] {
+    font-size: 16px !important;
+    color-scheme: light;
+  }
+
+  * {
+    font-family: var(--font-cairo), 'Cairo', sans-serif;
+  }
+}
+
+/* Isolated Landing Container: locks brand palette regardless of dashboard theme */
+.landing-surface {
+  --color-primary: #52716b;
+  --color-primary-dark: #3f5752;
+  color: #1f2937;
+  background-color: #fcfcfc;
+}
+
+/* Dashboard Scrollbar Styling */
+html[data-surface="dashboard"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html[data-surface="dashboard"] ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-surface="dashboard"] ::-webkit-scrollbar-thumb {
+  background: var(--color-primary);
+  border-radius: 4px;
+}
+html[data-surface="dashboard"].dark ::-webkit-scrollbar-track {
+  background: #171717;
+}
+
+/* Primary Color Dynamic Utilities (inherited from @system Casher) */
+.btn-primary {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+.btn-primary:hover {
+  background-color: var(--color-primary-dark);
+}
+.text-primary {
+  color: var(--color-primary) !important;
+}
+.bg-primary {
+  background-color: var(--color-primary) !important;
+}
+.border-primary {
+  border-color: var(--color-primary) !important;
+}
+.ring-primary {
+  --tw-ring-color: var(--color-primary) !important;
+}
+.sidebar-active {
+  background-color: var(--color-primary) !important;
+  color: #ffffff !important;
+}
+.sidebar-active-text {
+  color: var(--color-primary) !important;
+}
+
+/* Card Action Hover Styles */
+.btn-card-add {
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  color: var(--color-primary) !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.btn-card-add:hover,
+.group:hover .group-hover-card-btn {
+  background-color: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+.btn-card-add:hover *,
+.group:hover .group-hover-card-btn * {
+  color: #ffffff !important;
+  fill: #ffffff !important;
+}
+
+@keyframes login-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.2; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(1.04); }
+}
+
+.animate-login-shake {
+  animation: login-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 6s ease-in-out infinite;
+}
+
+/* ─── Table Row Animation ─────────────────────────────────────────────────── */
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-row-in {
+  animation: row-in 0.3s ease-out both;
+}
+
+/* ─── Fade In (selection bar, etc.) ──────────────────────────────────────── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out both;
+}
+
+/* ─── Action button group: stagger children ─────────────────────────────── */
+@keyframes pop-in {
+  0%   { opacity: 0; transform: scale(0.7); }
+  70%  { transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.action-btn-group > * {
+  animation: pop-in 0.25s ease-out both;
+}
+.action-btn-group > *:nth-child(1) { animation-delay: 0ms; }
+.action-btn-group > *:nth-child(2) { animation-delay: 40ms; }
+.action-btn-group > *:nth-child(3) { animation-delay: 80ms; }
+.action-btn-group > *:nth-child(4) { animation-delay: 120ms; }
+.action-btn-group > *:nth-child(5) { animation-delay: 160ms; }
+
+/* ─── Action icon buttons: hover lift + press ────────────────────────────── */
+/* Applied to all small square icon buttons inside tables */
+.action-btn-group > a,
+.action-btn-group > button {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.action-btn-group > a:hover,
+.action-btn-group > button:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.1);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.action-btn-group > a:active,
+.action-btn-group > button:active:not(:disabled) {
+  transform: scale(0.93);
+  box-shadow: none;
+}
+

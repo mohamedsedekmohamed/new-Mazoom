@@ -1,0 +1,14 @@
+"use client";
+
+import { use } from "react";
+import { PrivateSubPage } from "@/components/events/private/PrivateSubPage";
+import { EventHostsView } from "@/components/events/private/EventHostViews";
+
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <PrivateSubPage eventId={id} title="أصحاب المناسبة">
+      <EventHostsView eventId={id} />
+    </PrivateSubPage>
+  );
+}

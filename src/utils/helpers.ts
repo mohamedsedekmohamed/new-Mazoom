@@ -1,0 +1,57 @@
+import type { AppLocale, LocalizedString } from "@/types";
+
+export function cn(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(" ");
+}
+
+export function renderLocalized(
+  value: string | LocalizedString | null | undefined,
+  locale: AppLocale = "ar"
+): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  const preferred = locale === "ar" ? value.ar : value.en;
+  return preferred || value.ar || value.en || "";
+}
+
+export function normalizeArabic(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه");
+}
+
+export function matchesSearchText(target: string, query: string): boolean {
+  if (!query.trim()) return true;
+  return normalizeArabic(target).includes(normalizeArabic(query));
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function formatDateReadable(value: string | null | undefined, locale: AppLocale = "ar"): string {
+  if (!value) return "-";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function resolveMediaUrl(path: string | null | undefined, baseUrl: string): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:") || path.startsWith("data:")) {
+    return path;
+  }
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  return `${cleanBase}${cleanPath}`;
+}
