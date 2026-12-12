@@ -42,7 +42,7 @@ import {
 } from "@/services/sendEvents.service";
 import { parseApiError } from "@/utils/apiError";
 import { exportToExcel } from "@/utils/excelExport";
-import { cn } from "@/utils/helpers";
+import { cn, safeExternalUrl } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { DeleteModal } from "@/components/ui/DeleteModal";
@@ -186,6 +186,16 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
 
   const ids = () => selectedUsers.map((u) => u.id);
 
+  /** Attendance confirmation invitation (new_setting_id = chosen WhatsApp sender) */
+  const sendAttendance = (uids: number[], name?: string) => {
+    if (!needPhone()) return;
+    confirm(
+      "تأكيد إرسال الدعوات",
+      name ? `هل تريد إرسال دعوة تأكيد الحضور إلى ${name}؟` : `هل تريد إرسال دعوة تأكيد الحضور إلى ${uids.length} مدعو؟`,
+      () => sendEventsService.sendAttendanceConfirmation(uids, phoneSettingId)
+    );
+  };
+
   // ─── Row action menu (legacy grouped dropdown) ───────────────────────────
   const rowGroups = (row: SendEventUser) => {
     const qrBasic = {
@@ -226,7 +236,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
           qrBasic,
           { label: "QR جديد", icon: <RefreshCw className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال QR جديد لهذا المستخدم؟", () => sendEventsService.sendNewQr(row.id, phoneSettingId)) },
           ...(row.qr_image?.qr_link
-            ? [{ label: "تنزيل QR", icon: <Download className="w-4 h-4" />, onClick: () => window.open(row.qr_image!.qr_link!, "_blank", "noopener") }]
+            ? [{ label: "تنزيل QR", icon: <Download className="w-4 h-4" />, onClick: () => window.open(safeExternalUrl(row.qr_image!.qr_link), "_blank", "noopener") }]
             : []),
           {
             label: "دعوة لينك",
@@ -252,6 +262,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
           { label: "رفض", icon: <X className="w-4 h-4" />, onClick: () => confirm("تأكيد الرفض", "هل تريد رفض هذا المستخدم؟", () => sendEventsService.refuse(row.id)) },
           { label: "تهنئة", icon: <Gift className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "congrats" }) },
           { label: "اعتذار", icon: <MessageSquare className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "apologize" }) },
+          { label: "إرسال الدعوات", icon: <Send className="w-4 h-4" />, onClick: () => sendAttendance([row.id], row.name) },
         ],
       },
       {
@@ -409,6 +420,9 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                   </Button>
                   <Button size="sm" leftIcon={<Sparkles className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickType", title: "إرسال بالتصميم الجديد", run: (t) => sendEventsService.sendNewFormat(eventId, t, true, selectedUsers) })}>
                     التصميم الجديد
+                  </Button>
+                  <Button size="sm" leftIcon={<Send className="w-4 h-4" />} onClick={() => needSelection() && sendAttendance(ids())}>
+                    إرسال الدعوات
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<Send className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال Meta", run: (t) => sendEventsService.sendMeta(eventId, t, phoneSettingId, selectedUsers) })}>
                     إرسال Meta

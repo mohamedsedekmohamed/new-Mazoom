@@ -117,6 +117,9 @@ export const sendEventsService = {
   /** extra templates: send_congratulation_ar_new | reply_apologize | send_flow(&count) */
   extraTemplate: (template: "send_congratulation_ar_new" | "reply_apologize" | "send_flow", uid: number, count?: number) =>
     get(`/admin/extra-templates/${template}`, { event_user_id: uid, ...(count ? { count } : {}) }),
+  /** POST /admin/extra-templates/attendance_confirmation_message — { event_users: number[], new_setting_id } */
+  sendAttendanceConfirmation: (uids: number[], newSettingId: string) =>
+    post("/admin/extra-templates/attendance_confirmation_message", { event_users: uids, new_setting_id: Number(newSettingId) }),
   /** POST /admin/update-user-mobile (query params) */
   updateUser: (uid: number, v: { name: string; mobile: string; users_count: string | number }) =>
     post("/admin/update-user-mobile", null, { event_user_id: uid, ...v }),

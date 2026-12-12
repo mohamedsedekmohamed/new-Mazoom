@@ -26,7 +26,7 @@ import { EVENT_HOSTS_KEYS, HOST_REPORT_CARDS, eventHostsService, type HostGuest 
 import { sendEventsService, type MediaType, type SendingMode } from "@/services/sendEvents.service";
 import { parseApiError } from "@/utils/apiError";
 import { exportToExcel } from "@/utils/excelExport";
-import { cn } from "@/utils/helpers";
+import { cn, safeExternalUrl } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { DeleteModal } from "@/components/ui/DeleteModal";
@@ -147,7 +147,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
         { label: "QR أساسي", icon: <QrCode className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال QR Code لهذا المستخدم؟", () => sendEventsService.sendQr(row.id, phoneSettingId)) },
         { label: "QR جديد", icon: <RefreshCw className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال QR جديد لهذا المستخدم؟", () => sendEventsService.sendNewQr(row.id, phoneSettingId)) },
         ...(row.qr_image?.qr_link
-          ? [{ label: "تنزيل QR", icon: <Download className="w-4 h-4" />, onClick: () => window.open(row.qr_image!.qr_link!, "_blank", "noopener") }]
+          ? [{ label: "تنزيل QR", icon: <Download className="w-4 h-4" />, onClick: () => window.open(safeExternalUrl(row.qr_image!.qr_link), "_blank", "noopener") }]
           : []),
         { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
       ],

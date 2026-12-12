@@ -8,7 +8,7 @@ import { Camera, MapPin, MessageCircle, Ticket } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
 import { parseApiError } from "@/utils/apiError";
-import { resolveMediaUrl } from "@/utils/helpers";
+import { resolveMediaUrl, safeExternalUrl } from "@/utils/helpers";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { GuestVoiceRecorder } from "@/components/guest/GuestVoiceRecorder";
@@ -51,6 +51,7 @@ export const CustomGuestPortalView: React.FC<{ userCode: string }> = ({ userCode
   const existingApology = data.apologize_msg;
   const voice = data.event_voice;
   const voiceUrl = typeof voice === "string" ? voice : voice?.voice || voice?.file || "";
+  const mapUrl = safeExternalUrl(data.map);
   const qrUrl = data.qr ? resolveMediaUrl(data.qr, ENV.API_BASE_URL) : "";
 
   const run = async (fn: () => Promise<unknown>, okText: string, after?: () => void) => {
@@ -128,15 +129,14 @@ export const CustomGuestPortalView: React.FC<{ userCode: string }> = ({ userCode
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          {data.map && (
-            <a href={data.map} target="_blank" rel="noreferrer" className={`${card} !p-5 flex flex-col items-center gap-2 hover:border-black/15`}>
+          {mapUrl && (
+            <a href={mapUrl} target="_blank" rel="noreferrer" className={`${card} !p-5 flex flex-col items-center gap-2 hover:border-black/15`}>
               <MapPin className="w-6 h-6 text-[#52716b]" />
               <span className="text-sm font-bold text-gray-700">موقع المناسبة</span>
             </a>
           )}
           {qrUrl && confirmCount >= 1 && (
             <a href={qrUrl} target="_blank" rel="noreferrer" className={`${card} !p-5 flex flex-col items-center gap-2 hover:border-black/15`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={qrUrl} alt="QR" className="w-14 h-14 object-contain" />
               <span className="text-sm font-bold text-gray-700 flex items-center gap-1">
                 <Ticket className="w-4 h-4 text-amber-500" /> التذكرة

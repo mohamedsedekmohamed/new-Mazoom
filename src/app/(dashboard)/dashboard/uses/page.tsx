@@ -4,6 +4,7 @@ import { HelpCircle } from "lucide-react";
 import { adminService } from "@/services/admin.service";
 import type { UseItem } from "@/types";
 import { GenericCrudView } from "@/components/dashboard/GenericCrudView";
+import { safeExternalUrl } from "@/utils/helpers";
 
 export default function AppUsesPage() {
   return (
@@ -33,9 +34,9 @@ export default function AppUsesPage() {
         {
           header: "الرابط",
           render: (r) =>
-            r.link ? (
+            safeExternalUrl(r.link) ? (
               <a
-                href={r.link}
+                href={safeExternalUrl(r.link)}
                 target="_blank"
                 rel="noreferrer"
                 className="text-primary underline text-xs"

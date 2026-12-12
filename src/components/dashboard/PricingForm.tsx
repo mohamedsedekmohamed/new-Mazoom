@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -49,9 +49,11 @@ export function PricingForm({ mode, itemId }: Props) {
     enabled: mode === "edit" && Boolean(itemId),
   });
 
-  useEffect(() => {
-    const item = detailQuery.data;
-    if (!item) return;
+  // Fill the form once when the item arrives (later refetches must not wipe unsaved edits)
+  const [hydrated, setHydrated] = useState(false);
+  const item = detailQuery.data;
+  if (item && !hydrated) {
+    setHydrated(true);
     setArTitle(item.ar_title ?? "");
     setEnTitle(item.en_title ?? "");
     setUsersCount(String(item.users_count ?? ""));
@@ -67,7 +69,7 @@ export function PricingForm({ mode, itemId }: Props) {
     );
     const descArr = Array.isArray(item.description) ? item.description : [];
     setDescriptions(descArr.length > 0 ? descArr : [""]);
-  }, [detailQuery.data]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: () => {

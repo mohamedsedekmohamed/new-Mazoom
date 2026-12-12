@@ -55,3 +55,18 @@ export function resolveMediaUrl(path: string | null | undefined, baseUrl: string
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${cleanBase}${cleanPath}`;
 }
+
+/**
+ * Returns the URL only if it is an absolute http(s) link, otherwise "".
+ * Use for links that come from API data (maps, external links) so a stored
+ * `javascript:` / `data:` value can never become a clickable link.
+ */
+export function safeExternalUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}

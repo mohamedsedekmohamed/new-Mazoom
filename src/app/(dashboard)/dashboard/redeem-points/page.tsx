@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Coins, Plus, Trash2 } from "lucide-react";
@@ -29,9 +29,11 @@ export default function RedeemPointsPage() {
 
   const currencies: CurrencyItem[] = query.data?.currencies ?? [];
 
-  useEffect(() => {
-    const item = query.data?.Item;
-    if (!item) return;
+  // Fill the form once from the saved settings (later refetches must not wipe unsaved edits)
+  const [hydrated, setHydrated] = useState(false);
+  const item = query.data?.Item;
+  if (item && !hydrated) {
+    setHydrated(true);
     setPoint(String(item.point));
     setWallets(
       item.wallet.length > 0
@@ -41,7 +43,7 @@ export default function RedeemPointsPage() {
           }))
         : [{ currency_id: "", mony: "" }]
     );
-  }, [query.data]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: () =>

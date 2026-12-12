@@ -22,18 +22,24 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidthClass = "max-w-lg",
 }) => {
   const [visible, setVisible] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [mounted, setMounted] = useState(isOpen);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync mount/visibility with isOpen during render (no setState inside the effect)
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) setMounted(true);
+    else setVisible(false);
+  }
 
   useEffect(() => {
     if (isOpen) {
-      setMounted(true);
       // tiny delay so the browser paints the initial state before animating in
       requestAnimationFrame(() => {
         requestAnimationFrame(() => setVisible(true));
       });
     } else {
-      setVisible(false);
       closeTimerRef.current = setTimeout(() => setMounted(false), 250);
     }
     return () => {

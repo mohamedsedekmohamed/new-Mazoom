@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mazoom — Frontend
 
-## Getting Started
+Admin dashboard, public landing site and guest invitation pages for **Mazoom (معزوم)** electronic invitations.
+Built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4** and **TanStack Query**.
+All data comes from the Mazoom Laravel API (`https://mazoom.online`).
 
-First, run the development server:
+## Getting started
+
+Requirements: Node.js 20+ and npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build (also type-checks) |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | Type-check only |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set these in `.env.local` locally and in **Vercel → Project → Settings → Environment Variables** for deployments.
+All of them are public (bundled into the browser), so never store secrets here.
 
-## Learn More
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | No | Defaults to `https://mazoom.online` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Yes (for maps) | Needs **Maps JavaScript API** and **Places API** enabled. Restrict it in Google Cloud Console to your domains (HTTP referrers) and to those APIs only. Without it the location pickers will not load. |
 
-To learn more about Next.js, take a look at the following resources:
+## Project structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/
+    (landing)/        Public site: home, about, services, designs, pricing, contact
+    (auth)/           Login
+    (dashboard)/      Admin dashboard (/dashboard/...)
+    (public-events)/  Guest pages: event-login, event-login-custom, chat, custom-chat,
+                      memories, custom-memories
+  components/
+    dashboard/        Layout, sidebar, RoleGuard, generic CRUD list/form pages
+    events/           Event workspace tabs, reports, hosts, private invitations
+    guest/            Guest invitation, chat, memories and voice components
+    landing/          Landing sections (hero, features, designs, pricing, ...)
+    ui/               Shared UI kit (Button, Modal, DataTable, Badge, ...)
+  services/           API calls, one file per area (admin, events, guests, media, ...)
+  types/              API response and form types
+  constants/          Env config, navigation (sidebar + roles), i18n, form field definitions
+  context/            Auth, locale and theme providers
+  hooks/ lib/ utils/  Shared hooks, axios + query client, helpers
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Conventions:
+- Pages stay thin; data fetching lives in `services/*` and is used through TanStack Query.
+- All HTTP goes through `src/lib/axios.ts`, which adds the Bearer token and logs the user out on `401`.
+- New dashboard pages: add the route under `src/app/(dashboard)/dashboard/`, wrap it in `<RoleGuard allowedRoles={[...]}>`,
+  and add a sidebar entry (with roles) in `src/constants/navigation.ts`.
+- Links built from API data must go through `safeExternalUrl()` (`src/utils/helpers.ts`).
 
-## Deploy on Vercel
+## Roles
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Role | Access |
+| --- | --- |
+| `admin` | Everything, including edit/delete actions such as wallet charges |
+| `employee` | Events, private invitations, customers and most settings |
+| `scan_employee` | Event pages and QR scanning / check-in only |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The dashboard hides screens by role, but **the Laravel API is what enforces permissions** — every admin endpoint must check the role on the backend.
+
+## Security notes
+
+- Security headers (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS) are set in `next.config.ts`.
+  `Permissions-Policy` allows camera (QR scanning), microphone (voice greetings) and geolocation only on this site.
+- The auth token is kept in `localStorage` ("remember me") or `sessionStorage`. Avoid rendering raw HTML from the API.
+- `xlsx` is used only to **write** Excel exports. It has known advisories for **parsing** untrusted files, so do not use it to read uploads.
+
+## Deployment
+
+Deployed on Vercel. Push to the connected branch, and make sure the environment variables above are set for Production and Preview.
