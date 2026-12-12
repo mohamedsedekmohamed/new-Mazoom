@@ -3,17 +3,18 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { MessageCircle, Send, Zap } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, MessageCircle, Send, Zap } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { parseApiError } from "@/utils/apiError";
 import { Button } from "@/components/ui/Button";
 import { eventsService } from "@/services/events.service";
-import { mediaService } from "@/services/media.service";
+import { mediaService, type MetaMessageStatus } from "@/services/media.service";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
 import type { EventUserItem } from "@/types";
 import { cn } from "@/utils/helpers";
 import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { MetaCallTools } from "@/components/events/workspace/MetaCallTools";
 
 const TEMPLATE_LABELS: Record<string, string> = {
   wedding_data_v1_ar: "تم وصل الدعوة",
@@ -30,6 +31,16 @@ function decodeTemplate(text?: string) {
   if (!text) return "";
   return TEMPLATE_LABELS[text] ?? text.replace(/flow_(\d+)/gi, "قبل عدد دعوات $1");
 }
+
+/** Meta delivery status: ✓ sent · ✓✓ delivered · blue ✓✓ read · ! failed */
+const MetaStatusMark: React.FC<{ status?: MetaMessageStatus | null; label?: string | null }> = ({ status, label }) => {
+  if (!status || status === "received") return null;
+  const title = label || status;
+  if (status === "failed") return <AlertCircle className="h-3.5 w-3.5 text-red-200" aria-label={title} />;
+  if (status === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-200" aria-label={title} />;
+  if (status === "delivered") return <CheckCheck className="h-3.5 w-3.5" aria-label={title} />;
+  return <Check className="h-3.5 w-3.5" aria-label={title} />;
+};
 
 export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   eventId,
@@ -59,8 +70,9 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
 
   const chatQuery = useQuery({
     queryKey: ["watts-chat", selectedVisitor?.mobile, phoneSettingId],
+    refetchInterval: 15_000, // statuses arrive by webhook: refresh while the chat is open
     queryFn: () =>
-      mediaService.getWattsChat({
+      mediaService.getWattsChatMeta({
         phone: selectedVisitor!.mobile,
         phone_numer_id: phoneSettingId,
       }),
@@ -87,13 +99,14 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
     <div className="space-y-4">
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-4">
         <Select
-          label="رقم الإرسال (Phone Number ID)"
+          label="رقم الإرسال"
           value={phoneSettingId}
           onChange={(e) => setPhoneSettingId(e.target.value)}
           placeholder="اختر رقم الواتساب لعرض المحادثة..."
           options={(phonesQuery.data?.phones ?? []).map((p) => ({
-            label: `${p.country_name || ""} (${p.phone_numer_id || ""})`,
-            value: p.phone_numer_id || String(p.id),
+            label: `${p.country_name || ""} (${p.phone_numer_id || ""})${p.phone_number ? ` - ${p.phone_number}` : ""}`,
+            // API expects the new_settings row id, not the raw Meta phone number id
+            value: String(p.id),
           }))}
         />
       </div>
@@ -129,7 +142,10 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
           )}
         </div>
 
-        <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 flex flex-col">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 flex flex-col gap-3">
+          {selectedVisitor?.mobile && phoneSettingId && (
+            <MetaCallTools phone={selectedVisitor.mobile} phoneSettingId={phoneSettingId} guestName={selectedVisitor.name} />
+          )}
           {!selectedVisitor || !phoneSettingId ? (
             <div className="m-auto text-center text-slate-400 space-y-2">
               <MessageCircle className="w-10 h-10 mx-auto opacity-40" />
@@ -159,9 +175,16 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
                   {!(msg.message && TEMPLATE_LABELS[msg.message] && msg.template_name) && (
                     <p className="whitespace-pre-wrap">{decodeTemplate(msg.message ?? undefined) || (msg.template_name ? "" : "📎 رسالة وسائط")}</p>
                   )}
-                  {msg.created_at && (
-                    <span className="text-[10px] opacity-70 block mt-1">{msg.created_at}</span>
+                  {msg.status === "failed" && (msg.error_message || msg.error_code) && (
+                    <p className="mt-1 rounded-lg bg-red-500/15 px-2 py-1 text-[11px] text-red-100">
+                      {msg.error_code ? `#${msg.error_code} ` : ""}
+                      {msg.error_message}
+                    </p>
                   )}
+                  <span className="mt-1 flex items-center gap-1.5 text-[10px] opacity-80">
+                    <span>{msg.read_at || msg.delivered_at || msg.sent_at || msg.created_at}</span>
+                    {Number(msg.is_sent_by_me) === 1 && <MetaStatusMark status={msg.status} label={msg.status_ar} />}
+                  </span>
                 </div>
               ))}
             </div>

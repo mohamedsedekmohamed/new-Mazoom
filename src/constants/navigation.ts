@@ -174,6 +174,14 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     group: "config",
   },
   {
+    id: "whatsapp-web",
+    href: "/dashboard/whatsapp-web",
+    label: { ar: "واتساب ويب", en: "WhatsApp Web" },
+    keywords: ["واتساب", "ويب", "qr", "whatsapp", "web", "محادثات"],
+    roles: ["admin"],
+    group: "config",
+  },
+  {
     id: "wallet-charges",
     href: "/dashboard/wallet-charges",
     label: { ar: "شحن المحفظة", en: "Wallet Charges" },

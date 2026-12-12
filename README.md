@@ -30,6 +30,7 @@ All of them are public (bundled into the browser), so never store secrets here.
 | Variable | Required | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | No | Defaults to `https://mazoom.online` |
+| `NEXT_PUBLIC_PUSHER_*` | No | Realtime chat/calls (Laravel websockets on mazoom.online). Defaults are built in; the Pusher app key is public. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Yes (for maps) | Needs **Maps JavaScript API** and **Places API** enabled. Restrict it in Google Cloud Console to your domains (HTTP referrers) and to those APIs only. Without it the location pickers will not load. |
 
 ## Project structure
@@ -47,6 +48,7 @@ src/
     events/           Event workspace tabs, reports, hosts, private invitations
     guest/            Guest invitation, chat, memories and voice components
     landing/          Landing sections (hero, features, designs, pricing, ...)
+    chat/             Host chat window + voice/video calls (Echo realtime, Agora RTC)
     ui/               Shared UI kit (Button, Modal, DataTable, Badge, ...)
   services/           API calls, one file per area (admin, events, guests, media, ...)
   types/              API response and form types

@@ -1,42 +1,56 @@
-export type ChatMessageType =
-  | "text"
-  | "image"
-  | "video"
-  | "audio"
-  | "document"
-  | "location"
-  | "contact";
+/**
+ * Admin ↔ host chat (/api/admin/user_chat/*) — shapes from old Components/Chat/*.
+ * Messages arrive from REST and from the private Echo channel user-chat.{userId}.
+ */
+export interface ChatAttachment {
+  id?: number | string;
+  type: "image" | "video" | "document" | "voice";
+  url: string;
+  name?: string | null;
+  size?: number | null;
+  mime_type?: string | null;
+  metadata?: { quality?: string } | null;
+}
 
 export interface ChatReaction {
-  id?: number;
   emoji: string;
-  user_id?: number;
-  sender_type?: string;
+  count?: number;
+  users?: unknown[];
 }
 
 export interface ChatMessage {
   id: number | string;
-  user_id?: number;
-  sender_type?: "admin" | "user" | "employee";
-  message?: string | null;
-  type: ChatMessageType;
-  file?: string | null;
-  media_url?: string | null;
-  lat?: number | string | null;
-  long?: number | string | null;
-  contact_name?: string | null;
-  contact_phone?: string | null;
+  client_msg_id?: string;
+  msg?: string | null;
+  /** true = sent by admin/employee side */
+  is_admin?: boolean | number;
+  image?: string | null;
+  voice?: string | null;
+  attachments?: ChatAttachment[];
+  location?: { lat: number | string; lng: number | string; address?: string | null; is_live?: number | boolean; live_duration?: number | null } | null;
+  contact?: { name?: string; phone?: string } | null;
   reply_to_id?: number | string | null;
-  reply_to?: ChatMessage | null;
-  is_read?: boolean | number;
-  is_delivered?: boolean | number;
-  is_pinned?: boolean | number;
-  is_favorite?: boolean | number;
-  is_edited?: boolean | number;
-  deleted_for_everyone?: boolean | number;
+  reply_to?: Pick<ChatMessage, "id" | "msg" | "is_admin"> | null;
   reactions?: ChatReaction[];
-  created_at: string;
-  isOptimistic?: boolean;
+  my_reaction?: string | null;
+  is_delivered?: boolean;
+  is_user_read?: boolean;
+  delivery_status?: string;
+  is_pinned?: boolean;
+  is_favorite?: boolean;
+  is_edited?: boolean;
+  is_deleted?: boolean;
+  is_forwarded?: boolean;
+  created_at?: string;
+  time?: string;
+  /** client-only optimistic state */
+  local_status?: "sending" | "failed";
+}
+
+export interface ChatMessagesPage {
+  messages: ChatMessage[];
+  lastPage: number;
+  currentPage: number;
 }
 
 export interface ChatConversation {
@@ -51,18 +65,26 @@ export interface ChatConversation {
 
 export type CallType = "voice" | "video";
 
-export type CallStatus = "idle" | "ringing" | "outgoing" | "active" | "ended";
-
+/** POST /call/start and /call/token return this (inside data) */
 export interface CallSessionPayload {
-  call_id?: number | string;
   channel_name: string;
   token: string;
   app_id: string;
   uid?: number | string | null;
-  call_type: CallType;
+  call_type?: CallType;
+}
+
+/** Broadcast on public channel admin-user-chat as ".user_call_event" */
+export interface CallEvent {
+  action: "incoming" | "accepted" | "ended" | "rejected" | "cancelled" | "missed" | "busy";
+  channel_name: string;
+  call_type?: CallType;
   caller_name?: string;
+  caller_role?: string;
   user_id?: number;
 }
+
+export type CallEndReason = "ended" | "cancelled" | "rejected" | "missed" | "busy";
 
 export interface MemoryItem {
   id: number;

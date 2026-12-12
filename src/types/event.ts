@@ -35,6 +35,9 @@ export interface EventItem {
   phone_setting_id?: number | string | null;
   sending_type?: string | null;
   send_type?: string | null;
+  /** Custom WhatsApp template for invitations (overrides the default per type) */
+  template_name?: string | null;
+  template_type?: "image" | "pdf" | "video" | null;
   show_data_pdf?: string | number | boolean | null;
   congratulation_msg?: string | number | boolean | null;
   pdf_bottom?: number | null;

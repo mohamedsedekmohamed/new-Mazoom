@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -14,6 +15,7 @@ import {
   QrCode,
   Send,
   UserCheck,
+  UserCog,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -24,6 +26,7 @@ import { BackHeader } from "@/components/ui/BackHeader";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { eventHostsHref } from "@/components/events/hosts/EventSubPage";
 import { EnterEventTab } from "@/components/events/workspace/EnterEventTab";
 import { EventEntryUsersTab } from "@/components/events/workspace/EventEntryUsersTab";
 import { GuestChatsTab } from "@/components/events/workspace/GuestChatsTab";
@@ -136,6 +139,14 @@ export const EventWorkspaceView: React.FC<{ eventId: string; backHref?: string }
             <span>{tab.label}</span>
           </button>
         ))}
+        {/* Event hosts has its own sub-pages (guests, edit, voices), so this tab opens that page */}
+        <Link
+          href={eventHostsHref(eventId)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+        >
+          <UserCog className="w-4 h-4" />
+          <span>كول سنتر</span>
+        </Link>
       </div>
 
       {activeTab === "guests" && <GuestsVisitorsTab eventId={eventId} />}

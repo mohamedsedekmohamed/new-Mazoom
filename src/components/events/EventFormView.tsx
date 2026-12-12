@@ -81,6 +81,8 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
     resend_qr: isEdit ? str(e?.resend_qr, "0") : "",
     sending_type: str(e?.sending_type),
     send_type: str(e?.send_type),
+    template_name: str(e?.template_name),
+    template_type: str(e?.template_type),
     gender: str(e?.gender),
     scan_gender: str(e?.scan_gender),
     color: isEdit ? str(e?.color, "#000000") || "#000000" : "#000000",
@@ -176,6 +178,12 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
       pdf: pdfPayload.pdf ?? null,
       ...(isEdit ? { country_code: e?.country_code ?? undefined } : {}),
     });
+
+    // Custom template fields are optional: on edit, send "" so clearing them resets to null (Laravel empty → null)
+    if (isEdit) {
+      if (!values.template_name) fd.append("template_name", "");
+      if (!values.template_type) fd.append("template_type", "");
+    }
 
     if (isEdit) {
       // EditAllEvent.jsx: deleted_<key> = 1 when the field ends up with neither a stored nor a new file.
@@ -282,6 +290,24 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
             { label: "فيديو (Video)", value: "video" },
             { label: "صورة (Image)", value: "image" },
             { label: "PDF", value: "pdf" },
+          ]}
+        />
+        <Input
+          label="اسم قالب واتساب مخصص (اختياري)"
+          value={values.template_name}
+          onChange={(x) => set("template_name")(x.target.value.trim())}
+          placeholder="مثال: custom_wedding_tpl"
+          dir="ltr"
+        />
+        <Select
+          label="نوع القالب المخصص (اختياري)"
+          value={values.template_type}
+          onChange={(x) => set("template_type")(x.target.value)}
+          placeholder="بدون (حسب نوع الإرسال)"
+          options={[
+            { label: "صورة (Image)", value: "image" },
+            { label: "PDF", value: "pdf" },
+            { label: "فيديو (Video)", value: "video" },
           ]}
         />
         <Select label="جنس موظف الدخول" value={values.gender} onChange={(x) => set("gender")(x.target.value)} placeholder="اختر" required={!isEdit} options={GENDER_OPTIONS} />

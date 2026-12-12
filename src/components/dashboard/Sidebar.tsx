@@ -82,6 +82,8 @@ function renderNavIcon(id: string): React.ReactNode {
       return <Coins className={cls} />;
     case "wallet-charges":
       return <Wallet className={cls} />;
+    case "whatsapp-web":
+      return <MessageSquare className={cls} />;
     case "mobile-codes":
     case "app-uses":
       return <Smartphone className={cls} />;

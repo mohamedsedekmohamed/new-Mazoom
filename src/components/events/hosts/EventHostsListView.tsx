@@ -1,18 +1,19 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
+  ChevronLeft,
+  ChevronRight,
   Info,
-  MessageSquare,
+  MessageSquareText,
   Mic,
+  MoreVertical,
   Pencil,
-  Phone,
-  PhoneOff,
   Plus,
-  Send,
+  Search,
   Trash2,
   Upload,
   UserPlus,
@@ -21,83 +22,22 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { EVENT_HOSTS_KEYS, eventHostsService, type EventHost } from "@/services/eventHosts.service";
-import { MEDIA_KEYS, mediaService } from "@/services/media.service";
-import type { CallSessionPayload } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import { cn } from "@/utils/helpers";
-import { Button } from "@/components/ui/Button";
-import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { DeleteModal } from "@/components/ui/DeleteModal";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
-import { Input } from "@/components/ui/Input";
-import { Modal } from "@/components/ui/Modal";
 import { eventHostsHref } from "@/components/events/hosts/EventSubPage";
+import { Avatar, HeaderIcon, HostChatPanel } from "@/components/chat/HostChatPanel";
+import { useHostCalls } from "@/components/chat/useHostCalls";
 
-/** Legacy UserChatModal: /api/admin/user_chat/messages|send_message|read_all for one host */
-const HostChatModal: React.FC<{ host: EventHost | null; onClose: () => void }> = ({ host, onClose }) => {
-  const queryClient = useQueryClient();
-  const [text, setText] = useState("");
-  const messagesQuery = useQuery({
-    queryKey: MEDIA_KEYS.messages(host?.id ?? ""),
-    queryFn: async () => {
-      const msgs = await mediaService.getMessages(host!.id);
-      void mediaService.markAllRead(host!.id).catch(() => undefined);
-      return msgs;
-    },
-    enabled: Boolean(host),
-  });
-  const send = useMutation({
-    mutationFn: () => {
-      const fd = new FormData();
-      fd.append("user_id", String(host!.id));
-      fd.append("message", text.trim());
-      fd.append("type", "text");
-      return mediaService.sendMessage(fd);
-    },
-    onSuccess: () => {
-      setText("");
-      void queryClient.invalidateQueries({ queryKey: MEDIA_KEYS.messages(host!.id) });
-    },
-    onError: (err) => toast.error(parseApiError(err).message),
-  });
+const fmtNum = (v?: number | string) => Number(v ?? 0).toLocaleString("en-US");
+const fmtDate = (v?: string) => v?.split("T")[0]?.split(" ")[0] ?? "-";
+const phoneOf = (h: EventHost) => `${h.mobile_code ? `+${String(h.mobile_code).replace(/^\+/, "")}` : ""} ${h.mobile || ""}`.trim();
 
-  return (
-    <Modal isOpen={Boolean(host)} onClose={onClose} title={`محادثة ${host?.name ?? ""}`} maxWidthClass="max-w-lg">
-      <div className="space-y-3">
-        <div className="max-h-[55vh] overflow-y-auto space-y-2">
-          {messagesQuery.isLoading ? (
-            <p className="text-sm text-slate-400 text-center py-6">جاري التحميل...</p>
-          ) : (messagesQuery.data?.length ?? 0) === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">لا توجد رسائل</p>
-          ) : (
-            messagesQuery.data!.map((m) => {
-              const fromUser = m.sender_type === "user";
-              return (
-                <div key={m.id} className={cn("flex", fromUser ? "justify-start" : "justify-end")}>
-                  <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap", fromUser ? "bg-slate-100 dark:bg-slate-700" : "bg-primary text-white")}>
-                    {m.message || (m.media_url || m.file ? "📎 مرفق" : "")}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim()) send.mutate();
-          }}
-        >
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="اكتب رسالة..." />
-          <Button type="submit" isLoading={send.isPending} leftIcon={<Send className="w-4 h-4" />}>إرسال</Button>
-        </form>
-      </div>
-    </Modal>
-  );
-};
-
-/** Port of CradRouteItems/EventHost.jsx — "أصحاب الحدث" of an event */
+/**
+ * "أصحاب الحدث" (port of CradRouteItems/EventHost.jsx), WhatsApp-style:
+ * hosts list on one side, chat + calls + host actions on the other.
+ */
 export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) => {
   const { role } = useAuth();
   const queryClient = useQueryClient();
@@ -105,23 +45,40 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 400);
+  const [selected, setSelected] = useState<EventHost | null>(null);
+  const [showInfo, setShowInfo] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<EventHost | null>(null);
-  const [chatHost, setChatHost] = useState<EventHost | null>(null);
-  const [call, setCall] = useState<{ host: EventHost; session: CallSessionPayload } | null>(null);
+  const { startCall, inCall, callUi } = useHostCalls();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [importFor, setImportFor] = useState<number | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const query = useQuery({
     queryKey: EVENT_HOSTS_KEYS.list(eventId, page, debounced),
     queryFn: () => eventHostsService.list(eventId, page, debounced),
   });
+  const hosts = query.data?.data ?? [];
+  const meta = query.data?.meta;
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["event-hosts"] });
+
+  // keep the open chat's data fresh (balance etc.) after a refetch
+  const active = selected ? hosts.find((h) => h.id === selected.id) ?? selected : null;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menuOpen]);
 
   const del = useMutation({
     mutationFn: (id: number) => eventHostsService.remove(id),
-    onSuccess: () => {
+    onSuccess: (_d, id) => {
       toast.success("تم حذف صاحب المناسبة بنجاح");
       setDeleteTarget(null);
+      if (selected?.id === id) setSelected(null);
       refresh();
     },
     onError: (err) => toast.error(parseApiError(err).message),
@@ -134,90 +91,181 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
       refresh();
     },
     onError: () => toast.error("حدث خطأ أثناء رفع الملف، تأكد من صيغة Excel الصحيحة"),
-    onSettled: () => setImportFor(null),
   });
 
-  const startCall = useMutation({
-    mutationFn: (host: EventHost) => mediaService.startCall(host.id, "voice"),
-    onSuccess: (session, host) => {
-      setCall({ host, session });
-      toast.success(`جاري الاتصال بـ ${host.name}`);
-    },
-    onError: (err) => toast.error(parseApiError(err, "فشل بدء المكالمة").message),
-  });
-  const endCall = useMutation({
-    mutationFn: (callId: number | string) => mediaService.endCall(callId),
-    onSettled: () => setCall(null),
-  });
-
-  const iconBtn = "p-2 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-primary hover:text-white cursor-pointer";
-
-  const columns: ColumnDef<EventHost>[] = [
-    { header: "الاسم", accessorKey: "name" },
-    { header: "رقم الهاتف", render: (r) => <span dir="ltr">{`${r.mobile_code || ""} ${r.mobile || ""}`.trim()}</span> },
-    { header: "البريد الإلكتروني", render: (r) => r.email || "-" },
-    { header: "النوع", render: (r) => r.role ?? "-" },
-    { header: "المتاح", render: (r) => r.balance ?? 0 },
-    { header: "الرصيد", render: (r) => r.available ?? 0 },
-    { header: "تاريخ الإنشاء", render: (r) => r.created_at?.split("T")[0] ?? "-" },
-    {
-      header: "الإجراءات",
-      render: (r) => (
-        <div className="flex flex-wrap gap-1.5">
-          <Link href={`${base}/${r.id}`} title="المدعوين والتقرير" className={iconBtn}><Users className="w-4 h-4" /></Link>
-          <button type="button" title="محادثة وشات (User Chat)" onClick={() => setChatHost(r)} className={iconBtn}><MessageSquare className="w-4 h-4" /></button>
-          <button type="button" title="اتصال صوتي (Voice Call)" disabled={startCall.isPending || Boolean(call)} onClick={() => startCall.mutate(r)} className={iconBtn}><Phone className="w-4 h-4" /></button>
-          <Link href={`${base}/${r.id}/info`} title="بيانات الشخص" className={iconBtn}><Info className="w-4 h-4" /></Link>
-          <Link href={`${base}/${r.id}/voices`} title="صوت التهنئة" className={iconBtn}><Mic className="w-4 h-4" /></Link>
-          <Link href={`${base}/${r.id}/edit`} title="تعديل" className={iconBtn}><Pencil className="w-4 h-4" /></Link>
-          {role !== "scan_employee" && (
-            <Link href={`${base}/${r.id}/add-member`} title="إضافة مدعوين" className={iconBtn}><UserPlus className="w-4 h-4" /></Link>
-          )}
-          <button
-            type="button"
-            title="استيراد Excel"
-            disabled={importMutation.isPending}
-            onClick={() => {
-              setImportFor(r.id);
-              fileRef.current?.click();
-            }}
-            className={iconBtn}
-          >
-            <Upload className={cn("w-4 h-4", importFor === r.id && importMutation.isPending && "animate-pulse")} />
-          </button>
-          <button type="button" title="حذف" onClick={() => setDeleteTarget(r)} className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white cursor-pointer">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
+  const menuItems = active
+    ? [
+        { label: "المدعوين والتقرير", icon: <Users className="h-4 w-4" />, href: `${base}/${active.id}` },
+        ...(role !== "scan_employee" ? [{ label: "إضافة مدعوين", icon: <UserPlus className="h-4 w-4" />, href: `${base}/${active.id}/add-member` }] : []),
+        { label: "صوت التهنئة", icon: <Mic className="h-4 w-4" />, href: `${base}/${active.id}/voices` },
+        { label: "بيانات الشخص", icon: <Info className="h-4 w-4" />, href: `${base}/${active.id}/info` },
+        { label: "تعديل", icon: <Pencil className="h-4 w-4" />, href: `${base}/${active.id}/edit` },
+        { label: importMutation.isPending ? "جاري الاستيراد..." : "استيراد Excel", icon: <Upload className="h-4 w-4" />, run: () => fileRef.current?.click() },
+        { label: "حذف", icon: <Trash2 className="h-4 w-4" />, danger: true, run: () => setDeleteTarget(active) },
+      ]
+    : [];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="w-full sm:w-72">
-          <Input placeholder="بحث بالاسم أو الجوال..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-        </div>
-        <Link href={`${base}/add`}>
-          <Button leftIcon={<Plus className="w-4 h-4" />}>إضافة مضيف</Button>
-        </Link>
+      <div className="flex h-[calc(100vh-11rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 dark:border-[#222d34] bg-white dark:bg-[#111b21] shadow-sm">
+        {/* Hosts list */}
+        <aside className={cn("flex w-full flex-col border-e border-slate-200 dark:border-[#222d34] lg:w-[380px] lg:shrink-0", active && "hidden lg:flex")}>
+          <div className="flex items-center justify-between gap-2 bg-[#f0f2f5] dark:bg-[#202c33] px-4 py-3">
+            <div>
+              <p className="font-bold text-slate-900 dark:text-[#e9edef]">المحادثات</p>
+              <p className="text-xs text-slate-500 dark:text-[#8696a0]">{meta?.total ?? hosts.length} مضيف</p>
+            </div>
+            <Link
+              href={`${base}/add`}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#00a884] px-3.5 py-2 text-sm font-bold text-white hover:bg-[#008f72]"
+            >
+              <Plus className="h-4 w-4" /> إضافة مضيف
+            </Link>
+          </div>
+
+          <div className="border-b border-slate-100 dark:border-[#222d34] px-3 py-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="بحث بالاسم أو الجوال..."
+                className="w-full rounded-lg bg-[#f0f2f5] dark:bg-[#202c33] py-2 ps-10 pe-3 text-sm text-slate-800 dark:text-[#e9edef] placeholder:text-slate-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto">
+            {query.isError ? (
+              <div className="p-4">
+                <ErrorFallback error={query.error} onRetry={() => void query.refetch()} />
+              </div>
+            ) : query.isLoading ? (
+              <div className="space-y-1 p-2">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 p-3">
+                    <span className="h-12 w-12 animate-pulse rounded-full bg-slate-200 dark:bg-[#202c33]" />
+                    <span className="flex-1 space-y-2">
+                      <span className="block h-3 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-[#202c33]" />
+                      <span className="block h-3 w-1/3 animate-pulse rounded bg-slate-100 dark:bg-[#182229]" />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : hosts.length === 0 ? (
+              <p className="py-12 text-center text-sm text-slate-500">لا يوجد أصحاب حدث</p>
+            ) : (
+              hosts.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setSelected(h)}
+                  className={cn(
+                    "flex w-full items-center gap-3 px-3 text-start transition-colors cursor-pointer",
+                    active?.id === h.id ? "bg-[#f0f2f5] dark:bg-[#2a3942]" : "hover:bg-[#f5f6f6] dark:hover:bg-[#202c33]"
+                  )}
+                >
+                  <Avatar name={h.name} size="lg" />
+                  <span className="min-w-0 flex-1 border-b border-slate-100 dark:border-[#222d34] py-3">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate font-bold text-slate-900 dark:text-[#e9edef]">{h.name}</span>
+                      <span className="shrink-0 text-xs text-slate-400 dark:text-[#8696a0]">{fmtDate(h.created_at)}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-2 text-sm text-slate-500 dark:text-[#8696a0]">
+                      <span dir="ltr" className="truncate">{phoneOf(h)}</span>
+                      <span className="shrink-0 text-xs">الرصيد: {fmtNum(h.available)}</span>
+                    </span>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+
+          {meta && meta.last_page > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-100 dark:border-[#222d34] px-3 py-2 text-xs text-slate-500 dark:text-[#8696a0]">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-full p-1.5 hover:bg-black/5 disabled:opacity-30 cursor-pointer dark:hover:bg-white/10" title="السابق">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <span>
+                عرض {meta.from ?? (page - 1) * meta.per_page + 1} - {meta.to ?? Math.min(page * meta.per_page, meta.total)} من {meta.total}
+              </span>
+              <button type="button" disabled={page >= meta.last_page} onClick={() => setPage((p) => p + 1)} className="rounded-full p-1.5 hover:bg-black/5 disabled:opacity-30 cursor-pointer dark:hover:bg-white/10" title="التالي">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </aside>
+
+        {/* Chat */}
+        <section className={cn("min-w-0 flex-1", !active && "hidden lg:block")}>
+          {active ? (
+            <HostChatPanel
+              key={active.id}
+              peer={{ id: active.id, name: active.name, mobile: phoneOf(active) }}
+              onBack={() => setSelected(null)}
+              onStartCall={(peer, type) => void startCall(peer, type)}
+              callDisabled={inCall}
+              headerActions={
+                <>
+                  <HeaderIcon title="بيانات صاحب الحدث" active={showInfo} onClick={() => setShowInfo((v) => !v)}>
+                    <Info className="h-5 w-5" />
+                  </HeaderIcon>
+                  <div ref={menuRef} className="relative">
+                    <HeaderIcon title="المزيد من الخيارات" active={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+                      <MoreVertical className="h-5 w-5" />
+                    </HeaderIcon>
+                    {menuOpen && (
+                      <div className="absolute end-0 top-full z-30 mt-1 w-56 rounded-xl bg-white dark:bg-[#233138] py-2 shadow-xl">
+                        {menuItems.map((it) => {
+                          const cls = cn(
+                            "flex w-full items-center gap-3 px-4 py-2.5 text-start text-sm cursor-pointer hover:bg-slate-100 dark:hover:bg-[#182229]",
+                            it.danger ? "text-red-500" : "text-slate-700 dark:text-[#d1d7db]"
+                          );
+                          return it.href ? (
+                            <Link key={it.label} href={it.href} className={cls} onClick={() => setMenuOpen(false)}>
+                              {it.icon}
+                              {it.label}
+                            </Link>
+                          ) : (
+                            <button
+                              key={it.label}
+                              type="button"
+                              className={cls}
+                              onClick={() => {
+                                setMenuOpen(false);
+                                it.run?.();
+                              }}
+                            >
+                              {it.icon}
+                              {it.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              }
+              topSlot={showInfo ? <HostInfoCard host={active} /> : null}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-4 border-b-[6px] border-[#25d366] bg-[#f0f2f5] dark:bg-[#222e35] px-6 text-center">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white dark:bg-[#111b21] text-[#00a884] shadow-sm">
+                <MessageSquareText className="h-10 w-10" />
+              </span>
+              <div>
+                <p className="text-2xl font-light text-slate-700 dark:text-[#e9edef]">كول سنتر أصحاب الحدث</p>
+                <p className="mt-2 max-w-sm text-sm text-slate-500 dark:text-[#8696a0]">
+                  اختر صاحب حدث من القائمة لبدء المحادثة، أو الاتصال به صوتياً أو بالفيديو، وإدارة المدعوين والرصيد.
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
-
-      {call && (
-        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-          <span className="text-sm font-bold">مكالمة صوتية مع {call.host.name}</span>
-          <Button size="sm" variant="danger" leftIcon={<PhoneOff className="w-4 h-4" />} isLoading={endCall.isPending} onClick={() => (call.session.call_id ? endCall.mutate(call.session.call_id) : setCall(null))}>
-            إنهاء
-          </Button>
-        </div>
-      )}
-
-      {query.isError ? (
-        <ErrorFallback error={query.error} onRetry={() => void query.refetch()} />
-      ) : (
-        <DataTable data={query.data?.data ?? []} columns={columns} meta={query.data?.meta} onPageChange={setPage} isLoading={query.isLoading} keyExtractor={(r) => r.id} />
-      )}
 
       <input
         ref={fileRef}
@@ -226,12 +274,12 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file && importFor !== null) importMutation.mutate({ hostId: importFor, file });
+          if (file && active) importMutation.mutate({ hostId: active.id, file });
           e.target.value = "";
         }}
       />
 
-      <HostChatModal host={chatHost} onClose={() => setChatHost(null)} />
+      {callUi}
 
       <DeleteModal
         isOpen={Boolean(deleteTarget)}
@@ -240,6 +288,29 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => deleteTarget && del.mutate(deleteTarget.id)}
       />
+    </div>
+  );
+};
+
+/** Host details shown under the chat header (toggle with the info icon) */
+const HostInfoCard: React.FC<{ host: EventHost }> = ({ host }) => {
+  // legacy table: "المتاح" = balance, "الرصيد" = available
+  const items = [
+    { label: "إجمالي الرصيد", value: fmtNum(host.available) },
+    { label: "الرصيد المتاح", value: fmtNum(host.balance) },
+    { label: "البريد الإلكتروني", value: host.email || "-", ltr: true },
+    { label: "تاريخ الإنشاء", value: fmtDate(host.created_at) },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 border-b border-slate-200/70 dark:border-white/5 bg-white dark:bg-[#111b21] p-3 lg:grid-cols-4">
+      {items.map((it) => (
+        <div key={it.label} className="rounded-xl bg-[#f0f2f5] dark:bg-[#202c33] px-3 py-2">
+          <p className="text-[11px] text-slate-500 dark:text-[#8696a0]">{it.label}</p>
+          <p className="truncate font-bold text-slate-900 dark:text-[#e9edef]" dir={it.ltr ? "ltr" : undefined}>
+            {it.value}
+          </p>
+        </div>
+      ))}
     </div>
   );
 };
