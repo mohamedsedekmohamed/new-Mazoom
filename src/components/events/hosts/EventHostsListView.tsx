@@ -100,8 +100,8 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
         { label: "صوت التهنئة", icon: <Mic className="h-4 w-4" />, href: `${base}/${active.id}/voices` },
         { label: "بيانات الشخص", icon: <Info className="h-4 w-4" />, href: `${base}/${active.id}/info` },
         { label: "تعديل", icon: <Pencil className="h-4 w-4" />, href: `${base}/${active.id}/edit` },
-        { label: importMutation.isPending ? "جاري الاستيراد..." : "استيراد Excel", icon: <Upload className="h-4 w-4" />, run: () => fileRef.current?.click() },
-        { label: "حذف", icon: <Trash2 className="h-4 w-4" />, danger: true, run: () => setDeleteTarget(active) },
+        { label: importMutation.isPending ? "جاري الاستيراد..." : "استيراد Excel", icon: <Upload className="h-4 w-4" />, action: "import" as const },
+        { label: "حذف", icon: <Trash2 className="h-4 w-4" />, danger: true, action: "delete" as const },
       ]
     : [];
 
@@ -236,7 +236,8 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
                               className={cls}
                               onClick={() => {
                                 setMenuOpen(false);
-                                it.run?.();
+                                if (it.action === "import") fileRef.current?.click();
+                                else if (it.action === "delete") setDeleteTarget(active);
                               }}
                             >
                               {it.icon}

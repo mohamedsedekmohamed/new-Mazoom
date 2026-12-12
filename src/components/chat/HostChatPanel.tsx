@@ -12,7 +12,6 @@ import {
   FileText,
   Image as ImageIcon,
   Mic,
-  Paperclip,
   Pencil,
   Phone,
   Pin,
@@ -559,11 +558,11 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
         {panel === "attach" && (
           <div className="absolute bottom-full start-3 z-20 mb-2 w-48 rounded-2xl bg-white dark:bg-[#233138] py-2 shadow-xl">
             {[
-              { label: "صور", icon: <ImageIcon className="h-4 w-4" />, color: "bg-[#007bfc]", run: () => imageInput.current?.click() },
-              { label: "فيديو", icon: <Video className="h-4 w-4" />, color: "bg-[#ff2e74]", run: () => videoInput.current?.click() },
-              { label: "مستند", icon: <FileText className="h-4 w-4" />, color: "bg-[#7f66ff]", run: () => docInput.current?.click() },
+              { label: "صور", icon: <ImageIcon className="h-4 w-4" />, color: "bg-[#007bfc]", input: imageInput },
+              { label: "فيديو", icon: <Video className="h-4 w-4" />, color: "bg-[#ff2e74]", input: videoInput },
+              { label: "مستند", icon: <FileText className="h-4 w-4" />, color: "bg-[#7f66ff]", input: docInput },
             ].map((a) => (
-              <button key={a.label} type="button" onClick={() => { setPanel(null); a.run(); }} className="flex w-full items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-[#d1d7db] hover:bg-slate-100 dark:hover:bg-[#182229] cursor-pointer">
+              <button key={a.label} type="button" onClick={() => { setPanel(null); a.input.current?.click(); }} className="flex w-full items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-[#d1d7db] hover:bg-slate-100 dark:hover:bg-[#182229] cursor-pointer">
                 <span className={cn("flex h-8 w-8 items-center justify-center rounded-full text-white", a.color)}>{a.icon}</span>
                 {a.label}
               </button>

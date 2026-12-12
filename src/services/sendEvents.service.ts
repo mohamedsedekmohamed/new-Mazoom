@@ -71,6 +71,10 @@ type UserRef = { id: string | number; users_count?: number };
 const toUsersPayload = (users: UserRef[]) =>
   users.map((u) => ({ id: u.id, users_count: u.users_count ?? 1 }));
 
+/** Allowed values of change_status_event_users */
+export const EVENT_USER_STATUSES = ["hold", "sent", "delivered", "read", "attend", "not-attend", "failed"] as const;
+export type EventUserStatus = (typeof EVENT_USER_STATUSES)[number];
+
 const post = async (url: string, body?: unknown, params?: Record<string, unknown>) => {
   const { data } = await api.post<{ message?: string }>(url, body ?? {}, params ? { params } : undefined);
   return data ?? {};
@@ -120,6 +124,11 @@ export const sendEventsService = {
   /** POST /admin/extra-templates/attendance_confirmation_message — { event_users: number[], new_setting_id } */
   sendAttendanceConfirmation: (uids: number[], newSettingId: string) =>
     post("/admin/extra-templates/attendance_confirmation_message", { event_users: uids, new_setting_id: Number(newSettingId) }),
+  /** PUT /admin/change_status_event_users — set a guest status manually (server accepts PUT only) */
+  changeStatus: async (uid: number, status: EventUserStatus) => {
+    const { data } = await api.put<{ message?: string }>("/admin/change_status_event_users", { event_user_id: uid, status });
+    return data ?? {};
+  },
   /** POST /admin/update-user-mobile (query params) */
   updateUser: (uid: number, v: { name: string; mobile: string; users_count: string | number }) =>
     post("/admin/update-user-mobile", null, { event_user_id: uid, ...v }),

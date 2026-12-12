@@ -22,6 +22,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Tag,
   Trash2,
   X,
   XCircle,
@@ -34,6 +35,7 @@ import {
   SEND_STATUS_FILTERS,
   sendEventsService,
   validateCustomMediaFile,
+  type EventUserStatus,
   type MediaType,
   type QrSentFilter,
   type SendEventUser,
@@ -67,6 +69,17 @@ const USER_STATUS: Record<string, { label: string; className: string }> = {
   failed: { label: "فشل", className: "text-red-600" },
 };
 
+/** Options of "تغيير الحالة" (change_status_event_users) */
+const STATUS_OPTIONS: Array<{ value: EventUserStatus; label: string; className: string }> = [
+  { value: "hold", label: "انتظار", className: "text-slate-600" },
+  { value: "sent", label: "تم الإرسال", className: "text-sky-600" },
+  { value: "delivered", label: "تم التسليم", className: "text-yellow-600" },
+  { value: "read", label: "تمت القراءة", className: "text-blue-600" },
+  { value: "attend", label: "تأكيد الحضور", className: "text-green-600" },
+  { value: "not-attend", label: "اعتذار / لن يحضر", className: "text-orange-600" },
+  { value: "failed", label: "فشل", className: "text-red-600" },
+];
+
 const YesNo: React.FC<{ value?: string | number | null }> = ({ value }) =>
   value === "yes" || value === 1 || value === "1" ? (
     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -85,7 +98,8 @@ type Dialog =
   | { kind: "pickMode"; action: "custom" | "congratulation" }
   | { kind: "customMessage"; mode: SendingMode }
   | { kind: "customMedia" }
-  | { kind: "delete" };
+  | { kind: "delete" }
+  | { kind: "status"; row: SendEventUser };
 
 /**
  * Events "الدعوات" tab — port of legacy EventKuwait/Info/Events/KwSend.jsx.
@@ -220,6 +234,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         items: [
           { label: "تهنئة جديدة", icon: <Sparkles className="w-4 h-4" />, onClick: () => confirm("تأكيد إرسال التهنئة", "هل تريد إرسال رسالة التهنئة الجديدة لهذا المستخدم؟", () => sendEventsService.extraTemplate("send_congratulation_ar_new", row.id)) },
           { label: "رد اعتذار", icon: <X className="w-4 h-4" />, onClick: () => confirm("تأكيد إرسال الرد", "هل تريد إرسال رد الاعتذار لهذا المستخدم؟", () => sendEventsService.extraTemplate("reply_apologize", row.id)) },
+          { label: "تغيير الحالة", icon: <Tag className="w-4 h-4" />, onClick: () => setDialog({ kind: "status", row }) },
           {
             label: "إرسال فلو",
             icon: <Send className="w-4 h-4" />,
@@ -542,6 +557,37 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
 
       <Modal isOpen={dialog?.kind === "pickType"} onClose={close} title={dialog?.kind === "pickType" ? dialog.title : ""} maxWidthClass="max-w-sm">
         {dialog?.kind === "pickType" && typeButtons((t) => exec(() => dialog.run(t), "تم الإرسال بنجاح ✅", true))}
+      </Modal>
+
+      <Modal
+        isOpen={dialog?.kind === "status"}
+        onClose={close}
+        title={dialog?.kind === "status" ? `تغيير حالة — ${dialog.row.name}` : ""}
+        maxWidthClass="max-w-sm"
+      >
+        {dialog?.kind === "status" && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+              الحالة الحالية:{" "}
+              <span className={cn("font-bold", USER_STATUS[dialog.row.status ?? ""]?.className)}>
+                {STATUS_OPTIONS.find((o) => o.value === dialog.row.status)?.label ?? dialog.row.status ?? "-"}
+              </span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {STATUS_OPTIONS.map((o) => (
+                <Button
+                  key={o.value}
+                  variant="outline"
+                  disabled={run.isPending || dialog.row.status === o.value}
+                  onClick={() => exec(() => sendEventsService.changeStatus(dialog.row.id, o.value), "تم تغيير الحالة بنجاح ✅")}
+                  className={o.className}
+                >
+                  {o.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </Modal>
 
       <Modal isOpen={dialog?.kind === "pickMode"} onClose={close} title="اختر نوع الإرسال" maxWidthClass="max-w-sm">
