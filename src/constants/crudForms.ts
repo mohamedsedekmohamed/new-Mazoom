@@ -38,6 +38,11 @@ async function loadAttendanceUserOptions(): Promise<FormSelectOption[]> {
   }));
 }
 
+async function loadTimeZoneOptions(): Promise<FormSelectOption[]> {
+  const zones = await adminService.countries.timeZones();
+  return zones.map((z) => ({ label: z, value: z }));
+}
+
 async function loadPhoneCountryOptions(): Promise<FormSelectOption[]> {
   const items = await adminService.phoneSettings.getCountryLists();
   return items.map((c) => ({
@@ -138,6 +143,13 @@ export const ATTENDANCE_FORM_FIELDS: CrudFormField[] = [
 
 export const COUNTRY_FORM_FIELDS: CrudFormField[] = [
   { name: "name", label: "اسم الدولة", type: "text", required: true },
+  {
+    name: "time_zone",
+    label: "المنطقة الزمنية",
+    type: "select",
+    required: true,
+    loadOptions: loadTimeZoneOptions,
+  },
   {
     name: "status",
     label: "الحالة",

@@ -30,10 +30,19 @@ export default function CountriesPage() {
           render: (r) => r.name || r.ar_name || r.en_name || "-",
         },
         {
+          header: "المنطقة الزمنية",
+          render: (r) =>
+            r.time_zone ? (
+              <span dir="ltr" className="font-mono text-xs">{r.time_zone}</span>
+            ) : (
+              <span className="text-xs text-amber-600">غير محددة</span>
+            ),
+        },
+        {
           header: t.countries.colStatus,
           render: (r) => (
             <StatusBadge
-              status={r.status === 1 || r.status === "1" || r.status === "active"}
+              status={r.status === true || r.status === 1 || r.status === "1" || r.status === "active"}
               trueLabel={t.common.active}
               falseLabel={t.common.inactive}
             />

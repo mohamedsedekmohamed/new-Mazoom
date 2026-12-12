@@ -223,6 +223,8 @@ export interface ScanQrPayload {
 export interface ScanQrResponse {
   status?: boolean;
   message?: string;
+  /** scan_qr returns { success: "تم عمل QR Scan بنجاح" } */
+  success?: string;
   user?: EventUserItem;
   available?: number;
 }

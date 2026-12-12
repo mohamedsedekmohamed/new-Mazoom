@@ -124,7 +124,9 @@ export interface CurrencyItem {
 export interface CountryItem {
   id: number;
   name?: string;
-  status?: string | number;
+  /** IANA zone (e.g. Asia/Riyadh); drives the check-in time in the congratulation message */
+  time_zone?: string | null;
+  status?: string | number | boolean;
   ar_name?: string;
   en_name?: string;
   code?: string;
@@ -366,4 +368,31 @@ export interface RedeemPointItem {
 export interface RedeemPointsResponse {
   Item: RedeemPointItem | null;
   currencies: CurrencyItem[];
+}
+
+/** Wallet charge request (GET /admin/wallet_charges/pending | /history) */
+export type WalletChargeStatus = "pending" | "approve" | "reject";
+
+export interface WalletChargeItem {
+  id: number;
+  user_id: number | null;
+  user_name: string | null;
+  user_mobile: string | null;
+  user_mobile_code: string | null;
+  payment_method_id: number | null;
+  payment_method_name: string | null;
+  currency_id: number | null;
+  currency_name: string | null;
+  currency_ar_name: string | null;
+  amount: number;
+  status: WalletChargeStatus;
+  reject_reason: string | null;
+  created_at: string;
+}
+
+export interface WalletChargeUpdatePayload {
+  payment_method_id?: number;
+  currency_id?: number;
+  amount?: number;
+  reject_reason?: string | null;
 }

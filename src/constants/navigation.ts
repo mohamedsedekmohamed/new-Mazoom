@@ -174,6 +174,14 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     group: "config",
   },
   {
+    id: "wallet-charges",
+    href: "/dashboard/wallet-charges",
+    label: { ar: "شحن المحفظة", en: "Wallet Charges" },
+    keywords: ["محفظة", "شحن", "رصيد", "wallet", "charge", "balance"],
+    roles: ["admin", "employee"],
+    group: "config",
+  },
+  {
     id: "redeem-points",
     href: "/dashboard/redeem-points",
     label: { ar: "استبدال النقاط", en: "Redeem Points" },

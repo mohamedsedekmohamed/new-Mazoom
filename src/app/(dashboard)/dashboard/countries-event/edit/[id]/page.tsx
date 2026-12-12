@@ -16,6 +16,11 @@ export default function EditCountryPage({ params }: { params: Promise<{ id: stri
       allowedRoles={["admin", "employee"]}
       itemId={id}
       fields={COUNTRY_FORM_FIELDS}
+      mapInitialValues={(c) => ({
+        name: c.name ?? "",
+        time_zone: c.time_zone ?? "",
+        status: c.status === true || c.status === 1 || c.status === "1" ? "1" : "0",
+      })}
       fetchById={adminService.countries.getById}
       updateItem={adminService.countries.update}
     />

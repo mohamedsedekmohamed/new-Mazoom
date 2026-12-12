@@ -26,6 +26,7 @@ import {
   Tag,
   UserCheck,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { filterNavItemsByRole } from "@/constants/navigation";
@@ -79,6 +80,8 @@ function renderNavIcon(id: string): React.ReactNode {
       return <CreditCard className={cls} />;
     case "redeem-points":
       return <Coins className={cls} />;
+    case "wallet-charges":
+      return <Wallet className={cls} />;
     case "mobile-codes":
     case "app-uses":
       return <Smartphone className={cls} />;

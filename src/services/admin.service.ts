@@ -20,6 +20,8 @@ import type {
   PhoneSettingItem,
   PricingItem,
   RedeemPointItem,
+  WalletChargeItem,
+  WalletChargeUpdatePayload,
   RedeemPointsResponse,
   ReservationItem,
   SubscriberItem,
@@ -94,6 +96,14 @@ function createCrudResource<TItem>(
       await api.post(`${baseEndpoint}/multi_delete`, { items });
     },
   };
+}
+
+/** Wallet charge pages may omit last_page: derive it from total / per_page */
+function withLastPage<T>(res: PaginatedResponse<T>): PaginatedResponse<T> {
+  const m = res.meta;
+  if (!m) return res;
+  const derived = Math.max(1, Math.ceil((m.total || 0) / (m.per_page || 15)));
+  return { ...res, meta: { ...m, last_page: Math.max(m.last_page || 1, derived) } };
 }
 
 export const adminService = {
@@ -282,6 +292,11 @@ export const adminService = {
     changeStatus: async (id: string | number): Promise<void> => {
       await api.patch(`/admin/country/change_status/${id}`);
     },
+    /** GET /admin/country/time_zones — valid values for country.time_zone */
+    timeZones: async (): Promise<string[]> => {
+      const { data } = await api.get<{ time_zones?: string[] }>("/admin/country/time_zones");
+      return data.time_zones ?? [];
+    },
   },
   phoneSettings: {
     ...createCrudResource<PhoneSettingItem>("/admin/phone_setting", {
@@ -424,6 +439,31 @@ export const adminService = {
         formData
       );
       return data;
+    },
+  },
+  walletCharges: {
+    listPending: async (page = 1): Promise<PaginatedResponse<WalletChargeItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/wallet_charges/pending", { params: { page } });
+      return withLastPage(extractPaginated<WalletChargeItem>(data, "pending_wallet_charges"));
+    },
+    listHistory: async (page = 1): Promise<PaginatedResponse<WalletChargeItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/wallet_charges/history", { params: { page } });
+      return withLastPage(extractPaginated<WalletChargeItem>(data, "history_wallet_charges"));
+    },
+    /** approve adds amount to users.wallet; reject needs reject_reason */
+    changeStatus: async (
+      id: number,
+      payload: { status: "approve" } | { status: "reject"; reject_reason: string }
+    ): Promise<WalletChargeItem | undefined> => {
+      const { data } = await api.put<{ wallet_charge?: WalletChargeItem }>(`/admin/wallet_charges/status/${id}`, payload);
+      return data.wallet_charge;
+    },
+    update: async (id: number, payload: WalletChargeUpdatePayload): Promise<WalletChargeItem | undefined> => {
+      const { data } = await api.put<{ wallet_charge?: WalletChargeItem }>(`/admin/wallet_charges/${id}`, payload);
+      return data.wallet_charge;
+    },
+    destroy: async (id: number): Promise<void> => {
+      await api.delete(`/admin/wallet_charges/${id}`);
     },
   },
   redeemPoints: {

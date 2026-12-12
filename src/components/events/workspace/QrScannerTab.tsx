@@ -60,7 +60,7 @@ export const QrScannerTab: React.FC<{ eventId: string; isCustom?: boolean }> = (
     },
     onSuccess: (res) => {
       setLastResult(res);
-      toast.success(res.message || "تم تسجيل الدخول بنجاح");
+      toast.success(res.success || res.message || "تم تسجيل الدخول بنجاح");
       resetScanner();
     },
     onError: (err) => toast.error(parseApiError(err).message),
