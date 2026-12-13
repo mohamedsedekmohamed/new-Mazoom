@@ -98,6 +98,13 @@ html[data-surface="dashboard"].dark ::-webkit-scrollbar-track {
 .text-primary {
   color: var(--color-primary) !important;
 }
+/* .text-primary is unlayered and !important, so Tailwind's hover:text-white / group-hover:text-white lose to it:
+   icon buttons that fill with the theme color on hover (bg-primary/10 text-primary hover:bg-primary hover:text-white)
+   ended up with a theme-colored icon on a theme-colored background. Restore the white icon on hover. */
+.text-primary.hover\:text-white:hover,
+.group:hover .text-primary.group-hover\:text-white {
+  color: #ffffff !important;
+}
 .bg-primary {
   background-color: var(--color-primary) !important;
 }
