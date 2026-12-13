@@ -15,6 +15,7 @@ import type {
   NegotiationDetail,
   NegotiationItem,
   PackageItem,
+  PaginatedMeta,
   PaginatedResponse,
   PaymentMethodItem,
   PhoneSettingItem,
@@ -202,7 +203,10 @@ export const adminService = {
       }>("/admin/attendance/users_list");
       return data.scan_employee ?? data.items ?? data.users ?? [];
     },
-    getUserAttendance: async (userId: string | number): Promise<{ data: AttendanceRecord[]; meta?: unknown }> => {
+    getUserAttendance: async (
+      userId: string | number,
+      page = 1
+    ): Promise<{ data: AttendanceRecord[]; meta: PaginatedMeta }> => {
       const { data } = await api.post<{
         items?: {
           current_page: number;
@@ -211,10 +215,17 @@ export const adminService = {
           last_page: number;
           per_page: number;
         };
-      }>("/admin/attendance/user_attendance", { user_id: userId });
+      }>("/admin/attendance/user_attendance", { user_id: userId, page });
+      const items = data.items;
+      const records = items?.data ?? [];
       return {
-        data: data.items?.data ?? [],
-        meta: data.items,
+        data: records,
+        meta: {
+          current_page: items?.current_page ?? page,
+          last_page: Math.max(1, items?.last_page ?? 1),
+          per_page: items?.per_page ?? records.length,
+          total: items?.total ?? records.length,
+        },
       };
     },
   },
