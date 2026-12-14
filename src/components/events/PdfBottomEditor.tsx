@@ -28,7 +28,8 @@ export const PdfBottomEditor: React.FC<PdfBottomEditorProps> = ({
   const [file, setFile] = useState<File | null>(null);
   const [removedInitial, setRemovedInitial] = useState(false);
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [overlaySize, setOverlaySize] = useState<{ width: number; height: number }>({
+  const [overlaySize, setOverlaySize] = 
+  useState<{ width: number; height: number }>({
     width: 120,
     height: 60,
   });
