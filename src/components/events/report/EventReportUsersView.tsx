@@ -38,6 +38,17 @@ import { FileUploadField } from "@/components/ui/FileUploadField";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 
+/** Guest invitation `status` values (change_status_event_users) → label + badge colour */
+const INVITE_STATUS: Record<string, { label: string; className: string }> = {
+  hold: { label: "انتظار", className: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200" },
+  sent: { label: "تم الإرسال", className: "bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300" },
+  delivered: { label: "تم التسليم", className: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" },
+  read: { label: "تمت القراءة", className: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" },
+  attend: { label: "تأكيد الحضور", className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" },
+  "not-attend": { label: "اعتذار", className: "bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" },
+  failed: { label: "فشل", className: "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" },
+};
+
 const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
   { value: "image", label: "🖼️ صورة" },
   { value: "video", label: "🎥 فيديو" },
@@ -240,11 +251,23 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
       { header: "is_sent", render: (r) => <span className={cn("text-xs font-bold", yes(r.is_sent) ? "text-green-600" : "text-slate-400")}>{r.is_sent ?? "-"}</span> },
       {
         header: "الحالة",
-        render: (r) => (
-          <span className={cn("text-xs font-bold", r.scan === "yes" ? "text-emerald-600" : "text-slate-400")}>
-            {r.scan === "yes" ? "تم الحضور" : "لم يتم الحضور"}
-          </span>
-        ),
+        render: (r) => {
+          // legacy reports showed the guest's `status` from the API in this column; attendance (scan) stays under it
+          const raw = r.status ? String(r.status) : "";
+          const st = raw ? INVITE_STATUS[raw] : undefined;
+          return (
+            <div className="flex flex-col items-start gap-1">
+              {raw && (
+                <span className={cn("px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap", st?.className ?? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200")}>
+                  {st?.label ?? raw}
+                </span>
+              )}
+              <span className={cn("text-xs font-bold whitespace-nowrap", r.scan === "yes" ? "text-emerald-600" : "text-slate-400")}>
+                {r.scan === "yes" ? "تم الحضور" : "لم يتم الحضور"}
+              </span>
+            </div>
+          );
+        },
       },
     ];
   })();

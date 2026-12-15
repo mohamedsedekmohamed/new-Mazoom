@@ -51,7 +51,6 @@ export default function UsersPage() {
         }}
         getItemLabel={(r) => r.name}
         columns={[
-          { header: "#", render: (_r, _i, idx) => idx },
           { header: t.users.colName, accessorKey: "name" },
           {
             header: t.users.colMobile,

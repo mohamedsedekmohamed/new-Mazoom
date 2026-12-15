@@ -81,7 +81,6 @@ export default function ReservationsPage() {
           { label: "الحالة", value: r.status || "-" },
         ]}
         columns={[
-          { header: "#", render: (_r, _i, idx) => idx },
           { header: "الموظف", accessorKey: "employee_name" },
           { header: "عدد الدعوات", accessorKey: "events_count" },
           { header: "الجوال", accessorKey: "mobile" },

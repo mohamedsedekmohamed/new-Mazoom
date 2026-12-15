@@ -18,6 +18,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 export interface FormSelectOption {
   label: string;
@@ -294,12 +295,13 @@ function FormInner<TEntity extends { id: number }>({
         </Link>
         <Button
           type="submit"
-          isLoading={saveMutation.isPending}
+          disabled={saveMutation.isPending}
           leftIcon={<Save className="w-4 h-4" />}
         >
           {t.common.save}
         </Button>
       </div>
+      <SavingOverlay isOpen={saveMutation.isPending} />
     </form>
   );
 }

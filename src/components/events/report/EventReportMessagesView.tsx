@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Trash2 } from "lucide-react";
+import { CalendarDays, Clock, CornerDownLeft, Trash2 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventReportsService, type EventMessageKind } from "@/services/eventReports.service";
@@ -24,6 +24,46 @@ const Pager: React.FC<{ page: number; last: number; onChange: (p: number) => voi
       <Button size="sm" variant="outline" disabled={page >= last} onClick={() => onChange(page + 1)}>التالي</Button>
     </div>
   ) : null;
+
+/** Row number across pages: (page - 1) × page size + position. Page size comes from the API's per_page. */
+function rowNumber(meta: { current_page?: unknown; per_page?: unknown } | undefined, page: number, index: number, pageCount: number) {
+  const current = Number(meta?.current_page) || page;
+  const perPage = Number(meta?.per_page) || pageCount || 1;
+  return (current - 1) * perPage + index + 1;
+}
+
+/** "2026-07-16T09:39:02.000000Z" / "2026-07-16 09:39:02" → { date: "2026-07-16", time: "09:39" } */
+function splitDateTime(value?: string | null): { date: string; time: string } | null {
+  if (!value) return null;
+  const [date = "", rest = ""] = value.replace("T", " ").split(" ");
+  const time = rest.split(".")[0]?.slice(0, 5) ?? "";
+  return date ? { date, time } : null;
+}
+
+const NumberBadge: React.FC<{ n: number }> = ({ n }) => (
+  <span className="inline-flex items-center justify-center min-w-7 h-7 px-1.5 rounded-lg bg-primary/10 text-primary text-xs font-extrabold tabular-nums shrink-0">
+    {n}
+  </span>
+);
+
+const CardFooterDate: React.FC<{ value?: string | null }> = ({ value }) => {
+  const dt = splitDateTime(value);
+  if (!dt) return null;
+  return (
+    <div className="flex items-center gap-3 pt-3 mt-auto border-t border-slate-100 dark:border-slate-700/60 text-[11px] text-slate-400 tabular-nums">
+      <span className="inline-flex items-center gap-1" dir="ltr">
+        <CalendarDays className="w-3.5 h-3.5" />
+        {dt.date}
+      </span>
+      {dt.time && (
+        <span className="inline-flex items-center gap-1" dir="ltr">
+          <Clock className="w-3.5 h-3.5" />
+          {dt.time}
+        </span>
+      )}
+    </div>
+  );
+};
 
 /**
  * Legacy CradRouteItems/Congratulationsmessages.jsx & Apologymessages.jsx:
@@ -85,30 +125,56 @@ export const EventReportMessagesView: React.FC<{ eventId: string; kind: EventMes
         <EmptyState title="لا توجد رسائل" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {items.map((m) => (
-            <div
-              key={m.id}
-              className={cn(
-                "rounded-2xl border p-4 bg-white dark:bg-slate-800 space-y-2",
-                selectedIds.includes(m.id) ? "border-primary ring-1 ring-primary" : "border-slate-100 dark:border-slate-700"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-bold">{m.name || "-"}</p>
-                  <p className="text-xs text-slate-500" dir="ltr">{m.mobile}</p>
+          {items.map((m, i) => {
+            const selected = selectedIds.includes(m.id);
+            return (
+              <div
+                key={m.id}
+                className={cn(
+                  "flex flex-col rounded-2xl border p-4 bg-white dark:bg-slate-800 shadow-sm transition-all hover:shadow-md",
+                  selected ? "border-primary ring-1 ring-primary bg-primary/5" : "border-slate-100 dark:border-slate-700"
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <NumberBadge n={rowNumber(query.data?.meta, page, i, items.length)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-800 dark:text-white truncate" title={m.name || undefined}>{m.name || "-"}</p>
+                    {m.mobile && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums text-right" dir="ltr">{m.mobile}</p>
+                    )}
+                  </div>
+                  {canDelete && (
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={() => toggle(m.id)}
+                      aria-label={`تحديد رسالة ${m.name ?? ""}`}
+                      className="mt-1 w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer shrink-0"
+                    />
+                  )}
                 </div>
-                {canDelete && <input type="checkbox" checked={selectedIds.includes(m.id)} onChange={() => toggle(m.id)} />}
+
+                <p className="mt-3 text-sm leading-relaxed whitespace-pre-wrap break-words rounded-xl bg-slate-50 dark:bg-slate-900/50 border-s-4 border-primary/40 px-3 py-2.5 text-slate-700 dark:text-slate-200">
+                  {m.message || "-"}
+                </p>
+
+                {(m.reply ?? []).length > 0 && (
+                  <div className="mt-2 space-y-1.5 ps-4">
+                    {(m.reply ?? []).map((r) => (
+                      <div key={r.id} className="flex items-start gap-1.5 text-xs rounded-lg bg-primary/5 px-2.5 py-2 text-slate-600 dark:text-slate-300">
+                        <CornerDownLeft className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />
+                        <p className="break-words"><b className="text-slate-700 dark:text-slate-200">{r.name}:</b> {r.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-1 flex-col justify-end">
+                  <CardFooterDate value={m.created_at} />
+                </div>
               </div>
-              <p className="text-sm whitespace-pre-wrap">{m.message}</p>
-              {(m.reply ?? []).map((r) => (
-                <div key={r.id} className="text-xs rounded-lg bg-slate-50 dark:bg-slate-900/50 p-2">
-                  <b>{r.name}:</b> {r.message}
-                </div>
-              ))}
-              <p className="text-[11px] text-slate-400">{m.created_at?.replace("T", " ").split(".")[0]}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -157,14 +223,17 @@ export const EventReportVoicesView: React.FC<{ eventId: string; hostUserId?: str
         <EmptyState title="لا توجد رسائل صوتية" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {items.map((v) => {
+          {items.map((v, i) => {
             const src = v.voice_url || v.voice;
             return (
-              <div key={v.id} className="rounded-2xl border border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-bold">{v.event_user?.name || "غير محدد"}</p>
-                    <p className="text-xs text-slate-500" dir="ltr">{v.event_user?.mobile}</p>
+              <div key={v.id} className="flex flex-col rounded-2xl border border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 space-y-3 shadow-sm transition-all hover:shadow-md">
+                <div className="flex items-start gap-3">
+                  <NumberBadge n={rowNumber(query.data?.meta, page, i, items.length)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-800 dark:text-white truncate">{v.event_user?.name || "غير محدد"}</p>
+                    {v.event_user?.mobile && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums text-right" dir="ltr">{v.event_user.mobile}</p>
+                    )}
                   </div>
                   {canDelete && (
                     <button type="button" title="حذف" onClick={() => setDeleteId(v.id)} className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer">
@@ -173,7 +242,7 @@ export const EventReportVoicesView: React.FC<{ eventId: string; hostUserId?: str
                   )}
                 </div>
                 {src ? <audio controls src={resolveMediaUrl(src, ENV.API_BASE_URL)} className="w-full" /> : <p className="text-xs text-slate-400">لا يوجد ملف صوتي</p>}
-                <p className="text-[11px] text-slate-400">{v.created_at?.replace("T", " ").split(".")[0]}</p>
+                <CardFooterDate value={v.created_at} />
               </div>
             );
           })}

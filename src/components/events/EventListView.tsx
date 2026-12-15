@@ -10,14 +10,18 @@ import {
   Check,
   Copy,
   Edit2,
+  ExternalLink,
   Eye,
   EyeOff,
+  File as FileIcon,
+  FileText,
   Image as ImageIcon,
   Lock,
   QrCode,
   RotateCcw,
   Trash2,
   UserCheck,
+  Video,
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useAuth } from "@/context/AuthContext";
@@ -46,6 +50,59 @@ interface EventListViewProps {
 
 const EVENT_TABS = ["upcoming", "current", "expired", "support", "deleted"] as const;
 
+type MediaKind = "image" | "video" | "pdf" | "file";
+interface EventMedia {
+  kind: MediaKind;
+  url: string;
+}
+
+const MEDIA_LABELS: Record<MediaKind, string> = {
+  image: "صورة",
+  video: "فيديو",
+  pdf: "PDF",
+  file: "ملف",
+};
+
+const MEDIA_ICONS: Record<MediaKind, React.ElementType> = {
+  image: ImageIcon,
+  video: Video,
+  pdf: FileText,
+  file: FileIcon,
+};
+
+const IMAGE_EXT = /\.(jpe?g|png|gif|webp|svg|bmp|avif)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv|3gp)$/i;
+const PDF_EXT = /\.pdf$/i;
+
+/** Detects the media type from the file extension (ignoring any ?query/#hash), falling back to the field it came from. */
+function detectMediaKind(path: string, fallback: MediaKind): MediaKind {
+  const clean = path.split(/[?#]/)[0] ?? path;
+  if (IMAGE_EXT.test(clean)) return "image";
+  if (VIDEO_EXT.test(clean)) return "video";
+  if (PDF_EXT.test(clean)) return "pdf";
+  return fallback;
+}
+
+/** Every media item the event actually has (image / video / pdf / generic file), de-duplicated by URL. */
+function getEventMedia(row: EventItem): EventMedia[] {
+  const sources: Array<[string | null | undefined, MediaKind]> = [
+    [row.image, "image"],
+    [row.video, "video"],
+    [row.pdf, "pdf"],
+    [row.file, "file"],
+  ];
+  const seen = new Set<string>();
+  const media: EventMedia[] = [];
+  for (const [path, fieldKind] of sources) {
+    if (!path || typeof path !== "string") continue;
+    const url = resolveMediaUrl(path, ENV.API_BASE_URL);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    media.push({ kind: detectMediaKind(path, fieldKind), url });
+  }
+  return media;
+}
+
 function renderSendTypeBadge(type?: string | null) {
   switch (type) {
     case "pdf":
@@ -68,17 +125,21 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const { role } = useAuth();
   const { t } = useLocale();
   // Legacy AllEvent.jsx persisted the tab in localStorage["eventKuwaitActiveTab"] (default "upcoming").
-  const [activeTab, setActiveTab] = usePersistentState<EventStatusTab>(
+  const [storedTab, setActiveTab] = usePersistentState<EventStatusTab>(
     "eventKuwaitActiveTab",
     "upcoming",
     (v): v is EventStatusTab => (EVENT_TABS as readonly string[]).includes(v)
   );
+  // "أحداث الدعم" is for employees only; anyone else who had it saved falls back to "upcoming".
+  const showSupportTab = role === "employee";
+  const activeTab: EventStatusTab =
+    storedTab === "support" && !showSupportTab ? "upcoming" : storedTab;
   const [countryId, setCountryId] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<EventMedia | null>(null);
   const [employeeModal, setEmployeeModal] = useState<EventItem["employee"] | null | undefined>(
     undefined
   );
@@ -179,14 +240,13 @@ export const EventListView: React.FC<EventListViewProps> = ({
     { id: "upcoming", label: t.events.upcoming },
     { id: "current", label: t.events.current },
     { id: "expired", label: t.events.expired },
-    { id: "support", label: "أحداث الدعم" },
+    ...(showSupportTab ? [{ id: "support" as const, label: "أحداث الدعم" }] : []),
     { id: "deleted", label: t.events.deleted },
   ];
 
   const getInfoHref = (id: number) => `/dashboard/all-event/info/${id}`;
 
   const columns: ColumnDef<EventItem>[] = [
-    { header: "#", render: (_r, _i, globalIdx) => globalIdx },
     {
       header: "عنوان المناسبة",
       render: (row) =>
@@ -212,24 +272,47 @@ export const EventListView: React.FC<EventListViewProps> = ({
       render: (row) => renderSendTypeBadge(row.send_type),
     },
     {
-      header: "الدعوات المتاحة",
-      render: (row) => <Badge variant="info">{row.available ?? 0}</Badge>,
-    },
-    {
-      header: "الصورة",
-      render: (row) =>
-        row.file ? (
-          <button
-            type="button"
-            onClick={() => setPreviewImage(resolveMediaUrl(row.file!, ENV.API_BASE_URL))}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white text-xs font-bold transition-colors cursor-pointer"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>عرض الصورة</span>
-          </button>
-        ) : (
-          <span className="text-xs text-slate-400">لا يوجد صورة</span>
-        ),
+      header: "الوسائط",
+      render: (row) => {
+        const media = getEventMedia(row);
+        if (media.length === 0) {
+          return <span className="text-xs text-slate-400">لا توجد وسائط</span>;
+        }
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {media.map((m) => {
+              const Icon = MEDIA_ICONS[m.kind];
+              const className =
+                "inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white text-xs font-bold transition-colors cursor-pointer";
+              // Generic files can't be previewed in the page, so open them in a new tab instead.
+              return m.kind === "file" ? (
+                <a
+                  key={m.url}
+                  href={m.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={className}
+                  title="فتح الملف"
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{MEDIA_LABELS[m.kind]}</span>
+                </a>
+              ) : (
+                <button
+                  key={m.url}
+                  type="button"
+                  onClick={() => setPreviewMedia(m)}
+                  className={className}
+                  title={`عرض ${MEDIA_LABELS[m.kind]}`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{MEDIA_LABELS[m.kind]}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      },
     },
     {
       header: t.common.actions,
@@ -462,17 +545,48 @@ export const EventListView: React.FC<EventListViewProps> = ({
       />
 
       <Modal
-        isOpen={Boolean(previewImage)}
-        onClose={() => setPreviewImage(null)}
-        title="معاينة صورة الدعوة"
+        isOpen={Boolean(previewMedia)}
+        onClose={() => setPreviewMedia(null)}
+        title={previewMedia ? `معاينة ${MEDIA_LABELS[previewMedia.kind]} الدعوة` : ""}
         maxWidthClass="max-w-3xl"
       >
-        {previewImage && (
-          <img
-            src={previewImage}
-            alt="Event preview"
-            className="w-full max-h-[75vh] object-contain rounded-xl"
-          />
+        {previewMedia && (
+          <div className="space-y-3">
+            {previewMedia.kind === "image" && (
+              <img
+                src={previewMedia.url}
+                alt="Event preview"
+                className="w-full max-h-[75vh] object-contain rounded-xl"
+              />
+            )}
+            {previewMedia.kind === "video" && (
+              <video
+                key={previewMedia.url}
+                src={previewMedia.url}
+                controls
+                playsInline
+                className="w-full max-h-[75vh] rounded-xl bg-black"
+              />
+            )}
+            {previewMedia.kind === "pdf" && (
+              <iframe
+                src={previewMedia.url}
+                title="PDF preview"
+                className="w-full h-[70vh] rounded-xl border border-slate-200 dark:border-slate-700 bg-white"
+              />
+            )}
+            <div className="flex justify-end">
+              <a
+                href={previewMedia.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                فتح في نافذة جديدة
+              </a>
+            </div>
+          </div>
         )}
       </Modal>
 

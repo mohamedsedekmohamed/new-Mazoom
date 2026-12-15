@@ -31,6 +31,7 @@ import { QrStampEditor, type QrStampChangePayload } from "@/components/events/Qr
 import { RemoveExistingFile } from "@/components/events/form/RemoveExistingFile";
 import { ToggleField } from "@/components/events/form/ToggleField";
 import { UserSearchSelect } from "@/components/events/form/UserSearchSelect";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 interface EventFormViewProps {
   mode: "add" | "edit";
@@ -393,10 +394,11 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
         <Button variant="outline" onClick={() => router.push(backHref)}>
           إلغاء
         </Button>
-        <Button type="submit" isLoading={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
+        <Button type="submit" disabled={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
           {isEdit ? "تحديث المناسبة" : "حفظ المناسبة"}
         </Button>
       </div>
+      <SavingOverlay isOpen={mutation.isPending} />
     </form>
   );
 };

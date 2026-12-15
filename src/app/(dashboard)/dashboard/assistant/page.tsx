@@ -46,7 +46,6 @@ export default function AssistantsPage() {
       }}
       getItemLabel={(r) => r.name}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: t.assistants.colName, accessorKey: "name" },
         { header: t.assistants.colEmail, accessorKey: "email" },
         {

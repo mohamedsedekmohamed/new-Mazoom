@@ -129,7 +129,6 @@ export default function NegotiationPage() {
   const rows = query.data?.data ?? [];
 
   const columns: ColumnDef<NegotiationItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "الاسم", accessorKey: "user_name" },
     { header: "الموبايل", render: (r) => r.user_mobile || r.mobile || "-" },
     { header: "الباقة", accessorKey: "package" },

@@ -82,7 +82,6 @@ export default function AttendancePage() {
           { label: "بواسطة الأدمن", value: r.by_admin ? "نعم" : "لا" },
         ]}
         columns={[
-          { header: "#", render: (_r, _i, idx) => idx },
           {
             header: "الموظف",
             render: (r) => r.user?.name || r.assistant_name || "-",
@@ -134,6 +133,7 @@ export default function AttendancePage() {
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-900/50">
                 <tr>
+                  <th className="p-2 text-right w-12">#</th>
                   <th className="p-2 text-right">التاريخ</th>
                   <th className="p-2 text-right">الحضور</th>
                   <th className="p-2 text-right">الانصراف</th>
@@ -143,6 +143,9 @@ export default function AttendancePage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {userHistoryModal.records.map((rec, i) => (
                   <tr key={rec.id ?? i}>
+                    <td className="p-2 text-slate-500 tabular-nums">
+                      {(userHistoryModal.meta.current_page - 1) * userHistoryModal.meta.per_page + i + 1}
+                    </td>
                     <td className="p-2">{rec.date || rec.from_date || "-"}</td>
                     <td className="p-2">{rec.attend_time || rec.from_time || "-"}</td>
                     <td className="p-2">{rec.departure_time || rec.to_time || "-"}</td>

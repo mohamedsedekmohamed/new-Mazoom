@@ -26,6 +26,7 @@ import { PdfBottomEditor, type PdfBottomChangePayload } from "@/components/event
 import { QrStampEditor, type QrStampChangePayload } from "@/components/events/QrStampEditor";
 import { ToggleField } from "@/components/events/form/ToggleField";
 import { UserSearchSelect } from "@/components/events/form/UserSearchSelect";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 const BACK_HREF = "/dashboard/privateinvitations";
 const str = (v: unknown, fallback = "") =>
@@ -240,10 +241,11 @@ const PrivateInvitationFormInner: React.FC<{
         <Button variant="outline" onClick={() => router.push(BACK_HREF)}>
           إلغاء
         </Button>
-        <Button type="submit" isLoading={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
+        <Button type="submit" disabled={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
           {isEdit ? "تحديث" : "حفظ"}
         </Button>
       </div>
+      <SavingOverlay isOpen={mutation.isPending} />
     </form>
   );
 };

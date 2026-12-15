@@ -110,6 +110,7 @@ export default function AssistantAttendancePage({
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-900/50 text-slate-500">
                   <tr>
+                    <th className="px-4 py-3 text-right w-12">#</th>
                     <th className="px-4 py-3 text-right">التاريخ</th>
                     <th className="px-4 py-3 text-right">الحالة</th>
                     <th className="px-4 py-3 text-right">الحضور</th>
@@ -126,6 +127,7 @@ export default function AssistantAttendancePage({
                     const st = STATUS_BADGE[day.status ?? "upcoming"] ?? STATUS_BADGE.upcoming!;
                     return (
                       <tr key={idx}>
+                        <td className="px-4 py-3 text-slate-500 tabular-nums">{idx + 1}</td>
                         <td className="px-4 py-3 font-medium">{day.date || "-"}</td>
                         <td className="px-4 py-3">
                           <Badge variant={st.variant}>{st.label}</Badge>

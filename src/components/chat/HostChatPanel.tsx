@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import {
   AlertCircle,
@@ -21,6 +22,7 @@ import {
   Smile,
   Square,
   Trash2,
+  UserRound,
   Video,
   X,
 } from "lucide-react";
@@ -115,6 +117,8 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
   const [recording, setRecording] = useState(false);
   const [sending, setSending] = useState(false);
   const [panel, setPanel] = useState<"emoji" | "attach" | null>(null);
+  const [contact, setContact] = useState<SharedContact | null>(null);
+  const [contactDialog, setContactDialog] = useState<ContactDialogState | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -227,15 +231,38 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
     setImages([]);
     setVideo(null);
     setDoc(null);
+    setContact(null);
     setReplyTo(null);
   };
 
-  const dispatch = async (draft: { text: string; images: File[]; video: File | null; doc: File | null; voice?: Blob; replyTo: ChatMessage | null }) => {
+  /** "جهة اتصال": the phone's own contacts (Contact Picker API — Chrome on Android), else manual entry */
+  const pickContact = async () => {
+    setPanel(null);
+    if (!canUsePhoneContacts()) {
+      setContactDialog({ name: "", phones: [] });
+      return;
+    }
+    try {
+      const nav = navigator as Navigator & { contacts: { select: (props: string[], opts: { multiple: boolean }) => Promise<Array<{ name?: string[]; tel?: string[] }>> } };
+      const [picked] = await nav.contacts.select(["name", "tel"], { multiple: false });
+      if (!picked) return; // user closed the picker
+      const name = picked.name?.find((n) => n.trim())?.trim() ?? "";
+      const phones = Array.from(new Set((picked.tel ?? []).map((t) => t.trim()).filter(Boolean)));
+      if (name && phones.length === 1) setContact({ name, phone: phones[0]! });
+      else setContactDialog({ name, phones }); // no name / several numbers / no number: confirm in the dialog
+    } catch {
+      // picker refused or failed: fall back to typing it
+      setContactDialog({ name: "", phones: [] });
+    }
+  };
+
+  const dispatch = async (draft: { text: string; images: File[]; video: File | null; doc: File | null; contact?: SharedContact | null; voice?: Blob; replyTo: ChatMessage | null }) => {
     const clientMsgId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const optimistic: ChatMessage = {
       id: clientMsgId,
       client_msg_id: clientMsgId,
       msg: draft.text || (draft.voice ? "🎤 رسالة صوتية" : draft.images.length || draft.video || draft.doc ? "📎 مرفق" : ""),
+      contact: draft.contact ?? null,
       is_admin: true,
       created_at: new Date().toISOString(),
       local_status: "sending",
@@ -252,6 +279,11 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
     draft.images.forEach((f) => fd.append("images[]", f));
     if (draft.video) fd.append("video", draft.video);
     if (draft.doc) fd.append("document", draft.doc);
+    // legacy UserChatModal.jsx: contact[name] + contact[phone]
+    if (draft.contact) {
+      fd.append("contact[name]", draft.contact.name);
+      fd.append("contact[phone]", draft.contact.phone);
+    }
     if (draft.voice) {
       const ext = draft.voice.type.includes("ogg") ? "ogg" : draft.voice.type.includes("mp4") ? "mp4" : "webm";
       fd.append("voice", draft.voice, `voice_message.${ext}`);
@@ -288,8 +320,8 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
       return;
     }
 
-    if (!trimmed && images.length === 0 && !video && !doc) return;
-    const draft = { text: trimmed, images, video, doc, replyTo };
+    if (!trimmed && images.length === 0 && !video && !doc && !contact) return;
+    const draft = { text: trimmed, images, video, doc, contact, replyTo };
     resetDraft();
     await dispatch(draft);
   };
@@ -353,7 +385,7 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
   };
 
   const pinned = messages.filter((m) => m.is_pinned && !m.is_deleted);
-  const hasDraft = text.trim() || images.length > 0 || video || doc;
+  const hasDraft = text.trim() || images.length > 0 || video || doc || contact;
   const isReal = (m: ChatMessage) => !m.local_status && typeof m.id === "number";
 
   const days = groupByDay(messages);
@@ -521,7 +553,7 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
       </div>
 
       {/* Draft bar: reply / edit / attachments */}
-      {(replyTo || editing || images.length > 0 || video || doc) && (
+      {(replyTo || editing || images.length > 0 || video || doc || contact) && (
         <div className="space-y-1.5 bg-[#f0f2f5] dark:bg-[#202c33] px-4 pt-2 text-xs text-slate-700 dark:text-[#d1d7db]">
           {(replyTo || editing) && (
             <div className="flex items-center gap-2 rounded-lg border-s-4 border-[#06cf9c] bg-white dark:bg-[#111b21] px-3 py-2">
@@ -539,6 +571,14 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
               <button type="button" onClick={remove} className="cursor-pointer"><X className="h-3.5 w-3.5" /></button>
             </div>
           ))}
+          {contact && (
+            <div className="flex items-center gap-2 rounded-lg bg-white dark:bg-[#111b21] px-3 py-1.5">
+              <UserRound className="h-3.5 w-3.5" />
+              <span className="flex-1 truncate">{contact.name}</span>
+              <span dir="ltr" className="tabular-nums">{contact.phone}</span>
+              <button type="button" onClick={() => setContact(null)} className="cursor-pointer" title="إزالة جهة الاتصال"><X className="h-3.5 w-3.5" /></button>
+            </div>
+          )}
         </div>
       )}
 
@@ -567,6 +607,10 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
                 {a.label}
               </button>
             ))}
+            <button type="button" onClick={() => void pickContact()} className="flex w-full items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-[#d1d7db] hover:bg-slate-100 dark:hover:bg-[#182229] cursor-pointer">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#009de2] text-white"><UserRound className="h-4 w-4" /></span>
+              جهة اتصال
+            </button>
           </div>
         )}
 
@@ -617,7 +661,120 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
       <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={(e) => { setImages((p) => [...p, ...Array.from(e.target.files ?? [])]); e.target.value = ""; }} />
       <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" hidden onChange={(e) => { setVideo(e.target.files?.[0] ?? null); e.target.value = ""; }} />
       <input ref={docInput} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.odt,.ods" hidden onChange={(e) => { setDoc(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+
+      {contactDialog && (
+        <ContactDialog
+          initial={contactDialog}
+          onClose={() => setContactDialog(null)}
+          onConfirm={(c) => {
+            setContact(c);
+            setContactDialog(null);
+          }}
+        />
+      )}
     </div>
+  );
+};
+
+/* ---------- contact sharing ---------- */
+
+type SharedContact = { name: string; phone: string };
+/** Prefill from the phone's picker: its name and every number it has (empty when typed by hand) */
+type ContactDialogState = { name: string; phones: string[] };
+
+/** Contact Picker API: only Chrome on Android (secure context). Desktop / iPhone fall back to manual entry. */
+function canUsePhoneContacts() {
+  return typeof window !== "undefined" && window.isSecureContext && "contacts" in navigator && "ContactsManager" in window;
+}
+
+const ContactDialog: React.FC<{
+  initial: ContactDialogState;
+  onClose: () => void;
+  onConfirm: (c: SharedContact) => void;
+}> = ({ initial, onClose, onConfirm }) => {
+  const [name, setName] = useState(initial.name);
+  const [phone, setPhone] = useState(initial.phones[0] ?? "");
+  const fromPhone = initial.phones.length > 0 || Boolean(initial.name);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !phone.trim()) return void toast.error("يرجى إدخال الاسم ورقم الهاتف");
+    onConfirm({ name: name.trim(), phone: phone.trim() });
+  };
+
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/50 p-4" onClick={onClose} dir="rtl">
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm space-y-4 rounded-2xl bg-white dark:bg-[#233138] p-5 shadow-2xl text-slate-800 dark:text-[#e9edef]"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
+          <h4 className="flex items-center gap-2 font-bold">
+            <UserRound className="h-5 w-5 text-[#00a884]" />
+            مشاركة جهة اتصال
+          </h4>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-red-500 cursor-pointer" aria-label="إغلاق">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {!fromPhone && !canUsePhoneContacts() && (
+          <p className="rounded-lg bg-slate-50 dark:bg-white/5 px-3 py-2 text-[11px] text-slate-500 dark:text-[#8696a0]">
+            اختيار رقم من جهات اتصال الهاتف متاح عند فتح الصفحة من متصفح Chrome على أندرويد. يمكنك هنا كتابة الاسم والرقم.
+          </p>
+        )}
+
+        <label className="block space-y-1">
+          <span className="text-xs font-semibold text-slate-600 dark:text-[#8696a0]">الاسم</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={150}
+            placeholder="اسم الشخص"
+            autoFocus={!initial.name}
+            className="w-full h-11 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#2a3942] px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#00a884]"
+          />
+        </label>
+
+        {initial.phones.length > 1 ? (
+          <fieldset className="space-y-1.5">
+            <legend className="text-xs font-semibold text-slate-600 dark:text-[#8696a0] mb-1">اختر الرقم</legend>
+            {initial.phones.map((p) => (
+              <label key={p} className={cn("flex items-center gap-2 rounded-xl border px-3 py-2 cursor-pointer text-sm", phone === p ? "border-[#00a884] bg-[#00a884]/10" : "border-slate-200 dark:border-white/10")}>
+                <input type="radio" name="contact-phone" checked={phone === p} onChange={() => setPhone(p)} className="accent-[#00a884]" />
+                <span dir="ltr" className="tabular-nums">{p}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-600 dark:text-[#8696a0]">رقم الهاتف</span>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              maxLength={40}
+              inputMode="tel"
+              placeholder="+96550000000"
+              dir="ltr"
+              autoFocus={Boolean(initial.name) && !phone}
+              className="w-full h-11 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#2a3942] px-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#00a884]"
+            />
+          </label>
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className="rounded-xl bg-slate-100 dark:bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-slate-200 dark:hover:bg-white/15 cursor-pointer">
+            إلغاء
+          </button>
+          <button type="submit" className="rounded-xl bg-[#00a884] px-4 py-2 text-sm font-bold text-white hover:bg-[#008f72] cursor-pointer">
+            إرفاق
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body
   );
 };
 

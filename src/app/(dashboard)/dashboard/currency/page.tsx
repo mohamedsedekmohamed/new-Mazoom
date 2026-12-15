@@ -23,7 +23,6 @@ export default function CurrencyPage() {
       }}
       getItemLabel={(r) => r.ar_name}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: t.currencies.colNameAr, accessorKey: "ar_name" },
         { header: t.currencies.colNameEn, accessorKey: "en_name" },
       ]}

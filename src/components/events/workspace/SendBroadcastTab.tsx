@@ -204,7 +204,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   const sendAttendance = (uids: number[], name?: string) => {
     if (!needPhone()) return;
     confirm(
-      "تأكيد إرسال الدعوات",
+      "تأكيد إرسال رسالة التأكيد",
       name ? `هل تريد إرسال دعوة تأكيد الحضور إلى ${name}؟` : `هل تريد إرسال دعوة تأكيد الحضور إلى ${uids.length} مدعو؟`,
       () => sendEventsService.sendAttendanceConfirmation(uids, phoneSettingId)
     );
@@ -277,7 +277,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
           { label: "رفض", icon: <X className="w-4 h-4" />, onClick: () => confirm("تأكيد الرفض", "هل تريد رفض هذا المستخدم؟", () => sendEventsService.refuse(row.id)) },
           { label: "تهنئة", icon: <Gift className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "congrats" }) },
           { label: "اعتذار", icon: <MessageSquare className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "apologize" }) },
-          { label: "إرسال الدعوات", icon: <Send className="w-4 h-4" />, onClick: () => sendAttendance([row.id], row.name) },
+          { label: "رسالة تأكيد", icon: <Send className="w-4 h-4" />, onClick: () => sendAttendance([row.id], row.name) },
         ],
       },
       {
@@ -437,7 +437,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                     التصميم الجديد
                   </Button>
                   <Button size="sm" leftIcon={<Send className="w-4 h-4" />} onClick={() => needSelection() && sendAttendance(ids())}>
-                    إرسال الدعوات
+                    رسالة تأكيد
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<Send className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال Meta", run: (t) => sendEventsService.sendMeta(eventId, t, phoneSettingId, selectedUsers) })}>
                     إرسال Meta
@@ -449,7 +449,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                     رسالة مخصصة
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<Send className="w-4 h-4" />} onClick={() => setDialog({ kind: "customMedia" })}>
-                    دعوة رسمية
+                    عروض وخصومات
                   </Button>
                 </>
               )}
@@ -637,7 +637,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         )}
       </Modal>
 
-      <Modal isOpen={dialog?.kind === "customMedia"} onClose={close} title="دعوة رسمية (وسائط مخصصة)" maxWidthClass="max-w-lg">
+      <Modal isOpen={dialog?.kind === "customMedia"} onClose={close} title="عروض وخصومات (وسائط مخصصة)" maxWidthClass="max-w-lg">
         {dialog?.kind === "customMedia" && (
           <div className="space-y-4">
             <Select

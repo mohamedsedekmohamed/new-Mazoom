@@ -21,7 +21,6 @@ export default function SubscribersPage() {
       }}
       getItemLabel={(r) => r.email}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: "البريد الإلكتروني", accessorKey: "email" },
         { header: "تاريخ الاشتراك", accessorKey: "created_at" },
       ]}

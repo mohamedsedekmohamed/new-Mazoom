@@ -23,7 +23,6 @@ export default function ContactMessagesPage() {
         r.name || `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || r.email || `#${r.id}`
       }
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         {
           header: "الاسم",
           render: (r) =>

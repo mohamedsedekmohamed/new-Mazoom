@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BarChart3, FileSpreadsheet, X } from "lucide-react";
 import { EVENTS_KEYS, eventsService } from "@/services/events.service";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
@@ -38,6 +38,8 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   } | null>(null);
   const [drillPage, setDrillPage] = useState(1);
   const [drillSearch, setDrillSearch] = useState("");
+  // Page of the "all guests" table shown when no report card is selected
+  const [basePage, setBasePage] = useState(1);
 
   const reportQuery = useQuery({
     queryKey: EVENTS_KEYS.report(eventId, isCustom),
@@ -48,9 +50,11 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   });
 
   const baseUsersQuery = useQuery({
-    queryKey: GUESTS_KEYS.eventUsers(eventId, 1, "", isCustom),
-    queryFn: () => guestsService.getEventUsers(eventId, 1, "", isCustom),
+    queryKey: GUESTS_KEYS.eventUsers(eventId, basePage, "", isCustom),
+    queryFn: () => guestsService.getEventUsers(eventId, basePage, "", isCustom),
     enabled: !selectedReport,
+    // keep the current rows on screen while the next page loads
+    placeholderData: keepPreviousData,
   });
 
   /** Events cards with a dedicated legacy page (CradRouteItems/*) render their own view */
@@ -120,7 +124,6 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   const activeErrorObj = selectedReport ? drilldownQuery.error : baseUsersQuery.error;
 
   const columns: ColumnDef<EventUserItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "الاسم", accessorKey: "name" },
     { header: "الجوال", accessorKey: "mobile" },
     { header: "عدد الأشخاص", render: (r) => r.users_count ?? 1 },
@@ -155,7 +158,10 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setSelectedReport(null)}
+              onClick={() => {
+                setSelectedReport(null);
+                setBasePage(1);
+              }}
               leftIcon={<X className="w-4 h-4" />}
             >
               العودة لكل المدعوين
@@ -259,7 +265,7 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
           data={rows}
           columns={columns}
           meta={activeData?.meta}
-          onPageChange={selectedReport ? setDrillPage : undefined}
+          onPageChange={selectedReport ? setDrillPage : setBasePage}
           isLoading={activeLoading}
           keyExtractor={(r) => r.id}
         />

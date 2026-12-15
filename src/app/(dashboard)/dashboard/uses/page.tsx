@@ -22,7 +22,6 @@ export default function AppUsesPage() {
       }}
       getItemLabel={(r) => r.ar_desc || r.en_desc || `#${r.id}`}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         {
           header: "الوصف (عربي)",
           render: (r) => r.ar_desc || r.ar_title || "-",

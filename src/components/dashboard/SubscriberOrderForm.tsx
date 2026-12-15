@@ -12,6 +12,7 @@ import { BackHeader } from "@/components/ui/BackHeader";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 interface SubscriberOrderFormProps {
   mode: "add" | "edit";
@@ -247,12 +248,13 @@ export const SubscriberOrderForm: React.FC<SubscriberOrderFormProps> = ({
           <div className="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-700">
             <Button
               type="submit"
-              isLoading={saveMutation.isPending}
+              disabled={saveMutation.isPending}
               leftIcon={<Save className="w-4 h-4" />}
             >
               حفظ الاشتراك
             </Button>
           </div>
+          <SavingOverlay isOpen={saveMutation.isPending} />
         </form>
       </div>
     </RoleGuard>

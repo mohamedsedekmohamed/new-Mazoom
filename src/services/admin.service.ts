@@ -220,11 +220,12 @@ export const adminService = {
       const records = items?.data ?? [];
       return {
         data: records,
+        // Laravel may send these as strings; coerce so row numbering math stays numeric
         meta: {
-          current_page: items?.current_page ?? page,
-          last_page: Math.max(1, items?.last_page ?? 1),
-          per_page: items?.per_page ?? records.length,
-          total: items?.total ?? records.length,
+          current_page: Number(items?.current_page) || page,
+          last_page: Math.max(1, Number(items?.last_page) || 1),
+          per_page: Number(items?.per_page) || records.length || 1,
+          total: Number(items?.total) || records.length,
         },
       };
     },

@@ -81,7 +81,6 @@ export default function PrivateInvitationsPage() {
   const rows = query.data?.data ?? [];
 
   const columns: ColumnDef<PrivateEventItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     {
       header: "عنوان الدعوة الخاصة",
       render: (row) => (

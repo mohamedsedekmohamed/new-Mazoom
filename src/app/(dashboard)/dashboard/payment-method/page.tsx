@@ -49,7 +49,6 @@ export default function PaymentsApprovalPage() {
   const rows = query.data?.data ?? [];
 
   const columns: ColumnDef<PaymentMethodItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "العميل", render: (r) => r.user_name || r.ar_name || "-" },
     { header: "الجوال", accessorKey: "user_mobile" },
     { header: "الباقة", render: (r) => r.package || r.package_name || "-" },

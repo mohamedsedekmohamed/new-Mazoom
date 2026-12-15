@@ -14,6 +14,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Input } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Modal } from "@/components/ui/Modal";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 export const EnterEventTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
   eventId,
@@ -260,8 +261,9 @@ export const EnterEventTab: React.FC<{ eventId: string; isCustom?: boolean }> = 
           >
             إضافة صف آخر
           </Button>
+          <SavingOverlay isOpen={addMutation.isPending} />
           <Button
-            isLoading={addMutation.isPending}
+            disabled={addMutation.isPending}
             onClick={() => addMutation.mutate()}
             leftIcon={<Save className="w-4 h-4" />}
           >

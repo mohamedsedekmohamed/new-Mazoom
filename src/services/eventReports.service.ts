@@ -28,6 +28,8 @@ export interface ReportKindConfig {
   path: string;
   /** collection key in the response */
   listKey: string;
+  /** keys tried after listKey, in order, when listKey isn't in the response (legacy `a || b` fallbacks) */
+  fallbackListKeys?: string[];
   /** GET /admin/:exportPath/:eventId → { data: [...] } (Exportallinvited / Exportchat) */
   exportPath?: string;
   bulk: ReportBulkAction[];
@@ -105,7 +107,9 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
   },
   not_remeber_users: {
     path: "not_remeber_users",
-    listKey: "data",
+    // legacy NotRemember.jsx: data?.not_remember_users || data?.data
+    listKey: "not_remember_users",
+    fallbackListKeys: ["data"],
     exportPath: "excel_not_remember_users",
     bulk: ["newFormat", "remember", "setRememberAt", "delete"],
     columns: "remember",
@@ -204,7 +208,10 @@ export const eventReportsService = {
     const { data } = await api.get<{ Item?: { file?: string | null } }>(`/admin/${cfg.path}/${eventId}`, {
       params: { page, search },
     });
-    return { ...extractPaginated<ReportUser>(data, cfg.listKey), item: data?.Item };
+    // Use the first key that is actually present in the response, in the legacy page's order.
+    const body = (data ?? {}) as Record<string, unknown>;
+    const key = [cfg.listKey, ...(cfg.fallbackListKeys ?? [])].find((k) => body[k] != null) ?? cfg.listKey;
+    return { ...extractPaginated<ReportUser>(data, key), item: data?.Item };
   },
 
   getExport: async (exportPath: string, eventId: string): Promise<ReportUser[]> => {

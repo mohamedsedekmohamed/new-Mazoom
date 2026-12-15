@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { eventHostsHref } from "@/components/events/hosts/EventSubPage";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 const card = "bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 space-y-4";
 
@@ -61,7 +62,8 @@ export const AddEventHostForm: React.FC<{ eventId: string }> = ({ eventId }) => 
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => router.push(eventHostsHref(eventId))}>إلغاء</Button>
-        <Button isLoading={mutation.isPending} onClick={() => validate() && mutation.mutate()}>إضافة</Button>
+        <SavingOverlay isOpen={mutation.isPending} />
+        <Button disabled={mutation.isPending} onClick={() => validate() && mutation.mutate()}>إضافة</Button>
       </div>
     </div>
   );
@@ -106,8 +108,9 @@ const EditEventHostFields: React.FC<{ eventId: string; hostId: string; initial: 
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => router.push(eventHostsHref(eventId))}>إلغاء</Button>
+        <SavingOverlay isOpen={mutation.isPending} />
         <Button
-          isLoading={mutation.isPending}
+          disabled={mutation.isPending}
           onClick={() => {
             if (!form.name.trim()) return void toast.error("برجاء إدخال الاسم");
             if (!form.mobile.trim()) return void toast.error("برجاء إدخال رقم الهاتف");
@@ -158,8 +161,9 @@ export const AddHostMembersForm: React.FC<{ eventId: string; hostId: string }> =
       ))}
       <div className="flex flex-wrap justify-between gap-2">
         <Button variant="outline" leftIcon={<Plus className="w-4 h-4" />} onClick={() => setRows([...rows, { ...EMPTY_MEMBER }])}>إضافة صف</Button>
+        <SavingOverlay isOpen={mutation.isPending} />
         <Button
-          isLoading={mutation.isPending}
+          disabled={mutation.isPending}
           onClick={() => {
             if (rows.some((r) => !r.name.trim() || !r.mobile.trim())) return void toast.error("يرجى إدخال الاسم ورقم الهاتف لكل صف");
             mutation.mutate();

@@ -66,7 +66,6 @@ export default function AttendanceDataPage() {
   const rows = (query.data?.data ?? []) as AttendanceDataRow[];
 
   const columns: ColumnDef<AttendanceDataRow>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     {
       header: "Router IP",
       render: (r) => r.router_ip || r.assistant_name || "-",

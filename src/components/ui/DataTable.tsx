@@ -32,6 +32,14 @@ export interface DataTableProps<T> {
   selectedIds?: Array<string | number>;
   onSelectionChange?: (ids: Array<string | number>) => void;
   onBulkDelete?: () => void;
+  /** Built-in "#" column numbered across pages ((page - 1) × page size + row). On by default. */
+  showRowNumbers?: boolean;
+}
+
+/** Laravel sometimes sends pagination numbers as strings; keep only real positive numbers. */
+function toPositiveInt(value: unknown): number | undefined {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
 }
 
 function isLocalizedRecord(value: unknown): value is LocalizedString {
@@ -63,7 +71,10 @@ export function DataTable<T>({
   selectedIds = [],
   onSelectionChange,
   onBulkDelete,
+  showRowNumbers = true,
 }: DataTableProps<T>) {
+  // The row number is built in, so drop any page-defined "#" column to avoid showing it twice.
+  const visibleColumns = showRowNumbers ? columns.filter((col) => col.header !== "#") : columns;
   const { locale, dir, t } = useLocale();
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
   const [popupText, setPopupText] = useState<string | null>(null);
@@ -86,7 +97,12 @@ export function DataTable<T>({
   }, [data, sortOrder, keyExtractor]);
 
   if (isLoading && data.length === 0) {
-    return <TableSkeleton rows={6} cols={columns.length + (selectable ? 1 : 0)} />;
+    return (
+      <TableSkeleton
+        rows={6}
+        cols={visibleColumns.length + (selectable ? 1 : 0) + (showRowNumbers ? 1 : 0)}
+      />
+    );
   }
 
   const selectedSet = new Set(selectedIds.map(String));
@@ -120,10 +136,12 @@ export function DataTable<T>({
     }
   };
 
-  const currentPage = meta?.current_page ?? 1;
-  const lastPage = Math.max(1, meta?.last_page ?? 1);
-  const perPage = meta?.per_page ?? Math.max(1, displayData.length);
-  const totalItems = meta?.total ?? displayData.length;
+  const currentPage = toPositiveInt(meta?.current_page) ?? 1;
+  const lastPage = Math.max(1, toPositiveInt(meta?.last_page) ?? 1);
+  // Page size used for numbering: the API's per_page, else the selected page size, else this page's row count
+  // (only safe on page 1, where the offset is 0 anyway).
+  const perPage = toPositiveInt(meta?.per_page) ?? toPositiveInt(pageSize) ?? Math.max(1, displayData.length);
+  const totalItems = toPositiveInt(meta?.total) ?? (meta?.total === 0 ? 0 : displayData.length);
   const startEntry = totalItems === 0 ? 0 : (currentPage - 1) * perPage + 1;
   const endEntry = Math.min(currentPage * perPage, totalItems);
 
@@ -193,7 +211,38 @@ export function DataTable<T>({
                     />
                   </th>
                 )}
-                {columns.map((col, idx) => (
+                {showRowNumbers && (
+                  <th
+                    className={cn(
+                      "px-5 py-3.5 w-16 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase whitespace-nowrap",
+                      dir === "rtl" ? "text-right" : "text-left"
+                    )}
+                  >
+                    <div className="inline-flex items-center gap-1.5">
+                      <span>#</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSortOrder((prev) =>
+                            prev === "asc" ? "desc" : prev === "desc" ? null : "asc"
+                          )
+                        }
+                        className={cn(
+                          "p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-all duration-200 hover:scale-110 active:scale-90",
+                          sortOrder && "text-primary"
+                        )}
+                        title="ترتيب"
+                      >
+                        {sortOrder === "desc" ? (
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </th>
+                )}
+                {visibleColumns.map((col, idx) => (
                   <th
                     key={`${col.header}-${idx}`}
                     className={cn(
@@ -202,32 +251,7 @@ export function DataTable<T>({
                       col.className
                     )}
                   >
-                    {idx === 0 && col.header === "#" ? (
-                      <div className="inline-flex items-center gap-1.5">
-                        <span>#</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSortOrder((prev) =>
-                              prev === "asc" ? "desc" : prev === "desc" ? null : "asc"
-                            )
-                          }
-                          className={cn(
-                            "p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-all duration-200 hover:scale-110 active:scale-90",
-                            sortOrder && "text-primary"
-                          )}
-                          title="ترتيب"
-                        >
-                          {sortOrder === "desc" ? (
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          ) : (
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      col.header
-                    )}
+                    {col.header}
                   </th>
                 ))}
               </tr>
@@ -262,7 +286,17 @@ export function DataTable<T>({
                         />
                       </td>
                     )}
-                    {columns.map((col, colIdx) => {
+                    {showRowNumbers && (
+                      <td
+                        className={cn(
+                          "px-5 py-4 font-semibold text-slate-500 dark:text-slate-400 tabular-nums",
+                          dir === "rtl" ? "text-right" : "text-left"
+                        )}
+                      >
+                        {globalIndex}
+                      </td>
+                    )}
+                    {visibleColumns.map((col, colIdx) => {
                       let cellContent: React.ReactNode = null;
 
                       if (col.render) {

@@ -22,6 +22,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 export interface CrudFieldConfig {
   name: string;
@@ -439,10 +440,11 @@ export function GenericCrudView<T extends { id: number }>({
               <Button variant="outline" onClick={() => setModalOpen(false)}>
                 {t.common.cancel}
               </Button>
-              <Button type="submit" isLoading={saveMutation.isPending}>
+              <Button type="submit" disabled={saveMutation.isPending}>
                 {t.common.save}
               </Button>
             </div>
+            <SavingOverlay isOpen={saveMutation.isPending} />
           </form>
         </Modal>
 

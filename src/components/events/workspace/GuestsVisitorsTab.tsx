@@ -21,6 +21,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 interface GuestsVisitorsTabProps {
   eventId: string;
@@ -167,7 +168,6 @@ export const GuestsVisitorsTab: React.FC<GuestsVisitorsTabProps> = ({
   const rows = usersQuery.data?.data ?? [];
 
   const columns: ColumnDef<EventUserItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "الاسم", accessorKey: "name" },
     { header: "رقم الجوال", accessorKey: "mobile" },
     {
@@ -434,7 +434,8 @@ export const GuestsVisitorsTab: React.FC<GuestsVisitorsTabProps> = ({
               <Button variant="ghost" onClick={() => setAddModalOpen(false)}>
                 إلغاء
               </Button>
-              <Button type="submit" isLoading={addMutation.isPending}>
+              <SavingOverlay isOpen={addMutation.isPending} />
+              <Button type="submit" disabled={addMutation.isPending}>
                 حفظ الزوار
               </Button>
             </div>
@@ -470,7 +471,8 @@ export const GuestsVisitorsTab: React.FC<GuestsVisitorsTabProps> = ({
             <Button variant="ghost" onClick={() => setEditTarget(null)}>
               إلغاء
             </Button>
-            <Button type="submit" isLoading={updateMutation.isPending}>
+            <SavingOverlay isOpen={updateMutation.isPending} />
+            <Button type="submit" disabled={updateMutation.isPending}>
               تحديث البيانات
             </Button>
           </div>

@@ -30,7 +30,6 @@ export default function AssistantLocationsPage({
   });
 
   const columns: ColumnDef<AssistantLocationLog>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "IP الراوتر", render: (r) => r.router_ip || "-" },
     { header: "عدد المواقع", render: (r) => r.locations?.length ?? 0 },
     { header: "تاريخ التسجيل", render: (r) => formatDateReadable(r.created_at) },

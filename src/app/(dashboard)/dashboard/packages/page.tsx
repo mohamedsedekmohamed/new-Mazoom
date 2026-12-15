@@ -36,7 +36,6 @@ export default function PackagesPage() {
         { label: "الوصف", value: r.description || "-", fullWidth: true },
       ]}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: "الاسم (عربي)", accessorKey: "ar_name" },
         { header: "الاسم (إنجليزي)", accessorKey: "en_name" },
         { header: "عدد المدعوين", accessorKey: "users_count" },

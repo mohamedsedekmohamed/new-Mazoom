@@ -18,6 +18,7 @@ import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { DeleteModal } from "@/components/ui/DeleteModal";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Modal } from "@/components/ui/Modal";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 const STATUS_UI: Record<WalletChargeStatus, { label: string; variant: "warning" | "success" | "danger" }> = {
   pending: { label: "معلق", variant: "warning" },
@@ -120,7 +121,6 @@ export default function WalletChargesPage() {
     "shrink-0 p-2 rounded-lg transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none";
 
   const columns: ColumnDef<WalletChargeItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "العميل", render: (r) => r.user_name || "-" },
     {
       header: "الجوال",
@@ -320,9 +320,9 @@ export default function WalletChargesPage() {
               <Button variant="ghost" onClick={() => setEditTarget(null)}>
                 إلغاء
               </Button>
+              <SavingOverlay isOpen={updateMutation.isPending} />
               <Button
-                isLoading={updateMutation.isPending}
-                disabled={!(Number(editAmount) > 0)}
+                disabled={updateMutation.isPending || !(Number(editAmount) > 0)}
                 onClick={() => updateMutation.mutate()}
               >
                 حفظ

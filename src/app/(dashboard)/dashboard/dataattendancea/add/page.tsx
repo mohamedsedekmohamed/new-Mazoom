@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
 import { EventMultiMapPicker, type GeoPoint } from "@/components/events/EventMultiMapPicker";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 export default function AddAttendanceDataPage() {
   const router = useRouter();
@@ -69,10 +70,11 @@ export default function AddAttendanceDataPage() {
             <Button variant="outline" onClick={() => router.push("/dashboard/dataattendancea")}>
               إلغاء
             </Button>
-            <Button type="submit" isLoading={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
+            <Button type="submit" disabled={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>
               حفظ
             </Button>
           </div>
+          <SavingOverlay isOpen={mutation.isPending} />
         </form>
       </div>
     </RoleGuard>

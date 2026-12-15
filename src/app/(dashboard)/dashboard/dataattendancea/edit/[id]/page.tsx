@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
 import { EventMultiMapPicker, type GeoPoint } from "@/components/events/EventMultiMapPicker";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 function EditAttendanceDataInner({
   id,
@@ -70,12 +71,13 @@ function EditAttendanceDataInner({
         </Button>
         <Button
           type="submit"
-          isLoading={mutation.isPending}
+          disabled={mutation.isPending}
           leftIcon={<Save className="w-4 h-4" />}
         >
           تحديث
         </Button>
       </div>
+      <SavingOverlay isOpen={mutation.isPending} />
     </form>
   );
 }

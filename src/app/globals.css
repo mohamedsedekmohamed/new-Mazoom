@@ -192,6 +192,22 @@ html[data-surface="dashboard"].dark ::-webkit-scrollbar-track {
   animation: fade-in 0.2s ease-out both;
 }
 
+/* ─── Saving popup: indeterminate progress bar (RTL-aware) ───────────────── */
+@keyframes saving-progress {
+  from { transform: translateX(-110%); }
+  to   { transform: translateX(260%); }
+}
+@keyframes saving-progress-rtl {
+  from { transform: translateX(110%); }
+  to   { transform: translateX(-260%); }
+}
+.saving-progress-bar {
+  animation: saving-progress 1.2s ease-in-out infinite;
+}
+[dir="rtl"] .saving-progress-bar {
+  animation-name: saving-progress-rtl;
+}
+
 /* ─── Action button group: stagger children ─────────────────────────────── */
 @keyframes pop-in {
   0%   { opacity: 0; transform: scale(0.7); }

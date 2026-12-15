@@ -23,7 +23,6 @@ export default function ManagersPage() {
       }}
       getItemLabel={(r) => r.name}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: t.managers.colName, accessorKey: "name" },
         { header: t.managers.colEmail, accessorKey: "email" },
         { header: t.managers.colMobile, accessorKey: "mobile" },

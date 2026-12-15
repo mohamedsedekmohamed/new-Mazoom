@@ -24,7 +24,6 @@ export default function CountriesPage() {
       }}
       getItemLabel={(r) => r.name || r.ar_name || r.code || `#${r.id}`}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         {
           header: t.countries.colName,
           render: (r) => r.name || r.ar_name || r.en_name || "-",

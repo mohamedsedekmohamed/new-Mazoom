@@ -32,6 +32,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Modal } from "@/components/ui/Modal";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 const hostsBase = (eventId: string) => `/dashboard/privateinvitations/${eventId}/event_host`;
 
@@ -241,8 +242,9 @@ export const EventHostsView: React.FC<{ eventId: string }> = ({ eventId }) => {
           <Input label="رقم الجناح" value={guest.suit_num} onChange={(e) => setGuest({ ...guest, suit_num: e.target.value })} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setAddForHost(null)}>إلغاء</Button>
-            <Button type="submit" isLoading={addGuestMutation.isPending}>إضافة</Button>
+            <Button type="submit" disabled={addGuestMutation.isPending}>إضافة</Button>
           </div>
+          <SavingOverlay isOpen={addGuestMutation.isPending} />
         </form>
       </Modal>
 
@@ -314,8 +316,9 @@ export const AddEventHostView: React.FC<{ eventId: string }> = ({ eventId }) => 
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={() => router.push(hostsBase(eventId))}>إلغاء</Button>
-        <Button type="submit" isLoading={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>حفظ</Button>
+        <Button type="submit" disabled={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>حفظ</Button>
       </div>
+      <SavingOverlay isOpen={mutation.isPending} />
     </form>
   );
 };
@@ -345,8 +348,9 @@ export const EditEventHostView: React.FC<{ eventId: string; userId: string }> = 
     >
       <Input label="كلمة المرور الجديدة" type="password" placeholder="أدخل كلمة المرور" value={password} onChange={(e) => setPassword(e.target.value)} />
       <div className="flex justify-end">
-        <Button type="submit" isLoading={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>حفظ</Button>
+        <Button type="submit" disabled={mutation.isPending} leftIcon={<Save className="w-4 h-4" />}>حفظ</Button>
       </div>
+      <SavingOverlay isOpen={mutation.isPending} />
     </form>
   );
 };

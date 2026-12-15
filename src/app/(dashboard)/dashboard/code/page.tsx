@@ -23,7 +23,6 @@ export default function MobileCodesPage() {
       }}
       getItemLabel={(r) => `${r.ar_country_name || r.country_name || ""} (${r.code})`}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: t.mobileCodes.colCode, accessorKey: "code" },
         { header: t.mobileCodes.colCountryShort, accessorKey: "country_code" },
         {

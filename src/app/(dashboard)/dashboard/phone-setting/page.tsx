@@ -25,7 +25,6 @@ export default function PhoneSettingsPage() {
       }}
       getItemLabel={(r) => `${r.country_name || ""} - ${r.phone_number || r.id}`}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: "الدولة", accessorKey: "country_name" },
         { header: "رقم الهاتف", accessorKey: "phone_number" },
         { header: "Sender ID", accessorKey: "sender_id" },

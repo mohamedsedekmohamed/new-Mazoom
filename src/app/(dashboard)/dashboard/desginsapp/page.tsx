@@ -26,7 +26,6 @@ export default function AppDesignsPage() {
       }}
       getItemLabel={(r) => r.ar_name}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         {
           header: t.designs.colDesign,
           render: (r) => (

@@ -185,6 +185,32 @@ export interface EventPackageDetails {
   package_price?: number | string;
   payment_type?: "cash" | "key_net" | string;
   is_paid?: "paid" | "not_paid" | string;
+  /* Read-only event info also returned by GET /admin/events/:id/my-package (Item) */
+  title?: string | null;
+  image?: string | null;
+  file?: string | null;
+  video?: string | null;
+  country?: string | null;
+  country_code?: string | null;
+  location?: string | null;
+  lat?: string | number | null;
+  long?: string | number | null;
+  address?: string | null;
+  time?: string | null;
+  showing_qr?: "yes" | "no" | string | null;
+  add_by?: string | null;
+  user_id?: number | string | null;
+  assistant_id?: number | string | null;
+  gender?: "male" | "female" | string | null;
+  have_reminder?: "yes" | "no" | string | null;
+  can_replay_messages?: "yes" | "no" | string | null;
+  sent_remember?: "yes" | "no" | string | null;
+  is_open?: "yes" | "no" | string | null;
+  sending_type?: string | null;
+  employee_gender?: string | null;
+  color?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface CustomEventReport {

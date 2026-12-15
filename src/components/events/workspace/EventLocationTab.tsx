@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { EventMapPicker } from "@/components/events/EventMapPicker";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 interface EventLocationTabProps {
   event: EventItem;
@@ -56,9 +57,10 @@ const LocationFormInner: React.FC<{
 
       {role !== "scan_employee" && (
         <div className="flex justify-end">
+          <SavingOverlay isOpen={saveMutation.isPending} />
           <Button
             onClick={() => saveMutation.mutate()}
-            isLoading={saveMutation.isPending}
+            disabled={saveMutation.isPending}
             leftIcon={<Save className="w-4 h-4" />}
           >
             تحديث الموقع

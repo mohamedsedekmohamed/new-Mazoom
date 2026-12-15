@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Calendar,
@@ -140,16 +139,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       >
         {/* Brand Header */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <Link href="/dashboard" className="flex items-center gap-2.5" onClick={onClose}>
-            <Image
-              src="/assets/logo.webp"
-              alt="Mazoom Logo"
-              width={36}
-              height={36}
-              className="rounded-lg object-contain"
-            />
-            <span className="font-bold text-base text-slate-800 dark:text-white">
-              {locale === "ar" ? "لوحة معزوم" : "Mazoom Admin"}
+          <Link href="/dashboard" className="flex items-center min-w-0" onClick={onClose}>
+            <span className="font-bold text-base text-slate-800 dark:text-white truncate">
+              {locale === "ar" ? "لوحـة تحكم منصة معزوم" : "Mazoom Platform Dashboard"}
             </span>
           </Link>
           <button

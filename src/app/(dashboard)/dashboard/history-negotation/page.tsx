@@ -18,7 +18,6 @@ export default function NegotiationHistoryPage() {
       }}
       getItemLabel={(r) => r.user_name || `#${r.id}`}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         { header: "الاسم", accessorKey: "user_name" },
         { header: "الجوال", render: (r) => r.user_mobile || r.mobile || "-" },
         { header: "الباقة", accessorKey: "package" },

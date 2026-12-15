@@ -24,7 +24,6 @@ export default function WebDesignsPage() {
       }}
       getItemLabel={(r) => r.ar_name}
       columns={[
-        { header: "#", render: (_r, _i, idx) => idx },
         {
           header: "التصميم",
           render: (r) => (

@@ -43,7 +43,6 @@ export default function UserSubscribersPage({
   const rows = query.data?.orders ?? [];
 
   const columns: ColumnDef<UserOrderItem>[] = [
-    { header: "#", render: (_r, _i, idx) => idx },
     { header: "نوع الاشتراك", accessorKey: "type" },
     {
       header: "مدة الاشتراك",

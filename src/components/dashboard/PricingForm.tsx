@@ -12,6 +12,7 @@ import { RoleGuard } from "@/components/dashboard/RoleGuard";
 import { BackHeader } from "@/components/ui/BackHeader";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
+import { SavingOverlay } from "@/components/ui/SavingOverlay";
 
 interface PriceRow {
   currency_id: string;
@@ -292,9 +293,10 @@ export function PricingForm({ mode, itemId }: Props) {
                 disabled={saveMutation.isPending}
                 className="btn-primary px-8 py-2.5 rounded-xl text-sm font-bold disabled:opacity-60 cursor-pointer"
               >
-                {saveMutation.isPending ? "جاري الحفظ..." : mode === "edit" ? "حفظ التعديلات" : "إضافة الباقة"}
+                {mode === "edit" ? "حفظ التعديلات" : "إضافة الباقة"}
               </button>
             </div>
+            <SavingOverlay isOpen={saveMutation.isPending} />
           </form>
         )}
       </div>
