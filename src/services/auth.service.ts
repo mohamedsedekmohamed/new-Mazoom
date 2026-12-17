@@ -3,7 +3,6 @@ import type {
   ForgotPasswordPayload,
   LoginPayload,
   LoginResponse,
-  RegisterPayload,
   UserRole,
 } from "@/types";
 
@@ -30,12 +29,6 @@ export const authService = {
       role: data.role,
       user: data.user,
     };
-  },
-
-  /** POST /api/register (if enabled on backend) */
-  register: async (payload: RegisterPayload): Promise<{ message: string }> => {
-    const { data } = await api.post<{ message: string }>("/api/register", payload);
-    return data;
   },
 
   /** POST /api/forgot-password (if enabled on backend) */

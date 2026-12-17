@@ -5,6 +5,7 @@ import { Check, Languages, Moon, Palette, Sun, Type, X } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { THEME_COLOR_MAP, useTheme } from "@/context/ThemeContext";
 import type { FontSize, ThemeColor } from "@/types";
+import { ENV } from "@/constants/env";
 import { cn } from "@/utils/helpers";
 
 const COLOR_OPTIONS: Array<{ color: ThemeColor; hex: string; ar: string; en: string }> = [
@@ -162,40 +163,42 @@ export const ThemeCustomizerDrawer: React.FC = () => {
         </section>
 
         {/* Bilingual AR/EN Switcher */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-            <Languages className="w-4 h-4" />
-            <p className="text-xs font-bold uppercase tracking-wider">
-              {t.dashboard.directionLabel}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setLocale("ar")}
-              className={cn(
-                "py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer",
-                locale === "ar"
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-              )}
-            >
-              العربية (RTL)
-            </button>
-            <button
-              type="button"
-              onClick={() => setLocale("en")}
-              className={cn(
-                "py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer",
-                locale === "en"
-                  ? "border-primary bg-primary text-white"
-                  : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-              )}
-            >
-              English (LTR)
-            </button>
-          </div>
-        </section>
+        {ENV.ENABLE_ENGLISH_UI && (
+          <section className="space-y-3">
+            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <Languages className="w-4 h-4" />
+              <p className="text-xs font-bold uppercase tracking-wider">
+                {t.dashboard.directionLabel}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLocale("ar")}
+                className={cn(
+                  "py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer",
+                  locale === "ar"
+                    ? "border-primary bg-primary text-white"
+                    : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                )}
+              >
+                العربية (RTL)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocale("en")}
+                className={cn(
+                  "py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer",
+                  locale === "en"
+                    ? "border-primary bg-primary text-white"
+                    : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                )}
+              >
+                English (LTR)
+              </button>
+            </div>
+          </section>
+        )}
       </aside>
     </div>
   );

@@ -84,12 +84,6 @@ export const guestsService = {
     return extractEntity<VisitorItem>(data);
   },
 
-  addEventVisitor: async (
-    eventId: string | number,
-    visitor: VisitorInputRow,
-    isCustom = false
-  ): Promise<VisitorItem> => guestsService.addEventVisitors(eventId, [visitor], isCustom),
-
   /** Legacy backend expects GET /admin/event_users/destroy/:id or /admin/custom_event_users/destroy/:id */
   deleteEventUser: async (userId: string | number, isCustom = false): Promise<void> => {
     const endpoint = isCustom
@@ -266,92 +260,5 @@ export const guestsService = {
       memories?: Array<{ id: number; image?: string | null; file?: string | null }>;
     }>("/admin/event_user_memory", {}, { params: { event_user_id: eventUserId } });
     return data.memories ?? [];
-  },
-
-  /** Per-user broadcast quick actions (send-qr, send-new-qr, is-send-event, accept-user-event, refuse-user-event, qr-is-send) */
-  triggerGuestGetAction: async (path: string, userId: string | number): Promise<void> => {
-    await api.get(`/admin/${path}/${userId}`);
-  },
-
-  triggerGuestPostAction: async (
-    path: string,
-    userId?: string | number,
-    payload: Record<string, unknown> = {}
-  ): Promise<{ message?: string }> => {
-    const url = userId !== undefined ? `/admin/${path}/${userId}` : `/admin/${path}`;
-    const { data } = await api.post<{ message?: string }>(url, payload);
-    return data;
-  },
-  /** GET /admin/accept-user-event/:id — accept attendance with users_count param */
-  acceptUserEvent: async (
-    userId: string | number,
-    usersCount: string | number = 1
-  ): Promise<{ message?: string }> => {
-    const { data } = await api.get<{ message?: string }>(
-      `/admin/accept-user-event/${userId}`,
-      { params: { users_count: usersCount } }
-    );
-    return data;
-  },
-
-  /** GET /admin/login-user/:id — log in a user by admin */
-  loginUserByAdmin: async (
-    userId: string | number,
-    usersCount: string | number = 1
-  ): Promise<{ message?: string }> => {
-    const { data } = await api.get<{ message?: string }>(
-      `/admin/login-user/${userId}`,
-      { params: { users_count: usersCount } }
-    );
-    return data;
-  },
-
-  /** POST /admin/send-congratulation-message — personal congrats to a single guest */
-  sendCongratulationMessage: async (payload: {
-    msg1: string;
-    event_users_id: string | number;
-  }): Promise<{ message?: string }> => {
-    const { data } = await api.post<{ message?: string }>(
-      "/admin/send-congratulation-message",
-      payload
-    );
-    return data;
-  },
-
-  /** POST /admin/send-apologize-message — personal apology (via query params) */
-  sendApologizeMessage: async (payload: {
-    user_id: string | number;
-    msg2: string;
-  }): Promise<{ message?: string }> => {
-    const { data } = await api.post<{ message?: string }>(
-      "/admin/send-apologize-message",
-      {},
-      { params: { user_id: payload.user_id, msg2: payload.msg2 } }
-    );
-    return data;
-  },
-
-  /** POST /admin/event_user/sendEventDetailsMsg — send event details to selected guests */
-  sendEventDetailsMsg: async (payload: {
-    phone_setting_id: string | number;
-    user_event_id: Array<string | number>;
-  }): Promise<{ message?: string }> => {
-    const { data } = await api.post<{ message?: string }>(
-      "/admin/event_user/sendEventDetailsMsg",
-      payload
-    );
-    return data;
-  },
-
-  /** POST /admin/event_user/sendWedingMsg — send wedding message to selected guests */
-  sendWeddingMsg: async (payload: {
-    phone_setting_id: string | number;
-    user_event_id: Array<string | number>;
-  }): Promise<{ message?: string }> => {
-    const { data } = await api.post<{ message?: string }>(
-      "/admin/event_user/sendWedingMsg",
-      payload
-    );
-    return data;
   },
 };

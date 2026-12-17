@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { LIVE_STATUS_QUERY } from "@/lib/queryClient";
 import { BarChart3, FileSpreadsheet, X } from "lucide-react";
 import { EVENTS_KEYS, eventsService } from "@/services/events.service";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
@@ -47,6 +48,7 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
       isCustom
         ? eventsService.getPrivateEventReport(eventId)
         : eventsService.getEventReport(eventId),
+    ...LIVE_STATUS_QUERY,
   });
 
   const baseUsersQuery = useQuery({
@@ -55,6 +57,7 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
     enabled: !selectedReport,
     // keep the current rows on screen while the next page loads
     placeholderData: keepPreviousData,
+    ...LIVE_STATUS_QUERY,
   });
 
   /** Events cards with a dedicated legacy page (CradRouteItems/*) render their own view */
@@ -73,6 +76,7 @@ export const ReportsTab: React.FC<{ eventId: string; isCustom?: boolean }> = ({
     queryFn: () =>
       eventsService.getReportDrilldown(selectedReport!.path, eventId, drillPage, drillSearch),
     enabled: Boolean(selectedReport?.path) && !dedicatedView,
+    ...LIVE_STATUS_QUERY,
   });
 
   const statCards: StatCardDef[] = useMemo(() => {

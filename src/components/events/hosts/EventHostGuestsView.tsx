@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LIVE_STATUS_QUERY } from "@/lib/queryClient";
 import toast from "react-hot-toast";
 import {
   Check,
@@ -20,6 +21,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useCrossPageSelection } from "@/hooks/useCrossPageSelection";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import { EVENT_HOSTS_KEYS, HOST_REPORT_CARDS, eventHostsService, type HostGuest } from "@/services/eventHosts.service";
@@ -62,7 +64,6 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 400);
   const [phoneSettingId, setPhoneSettingId] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [text, setText] = useState("");
   const [count, setCount] = useState(1);
@@ -72,15 +73,18 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
   const reportQuery = useQuery({
     queryKey: EVENT_HOSTS_KEYS.report(eventId, hostId),
     queryFn: () => eventHostsService.report(eventId, hostId),
+    ...LIVE_STATUS_QUERY,
   });
   const guestsQuery = useQuery({
     queryKey: EVENT_HOSTS_KEYS.guests(eventId, hostId, type, page, debounced),
     queryFn: () => eventHostsService.guests(eventId, hostId, type, page, debounced),
+    ...LIVE_STATUS_QUERY,
   });
   const phonesQuery = useQuery({ queryKey: ["send-broadcast", "phones"], queryFn: eventsService.getEventFormLists });
 
   const rows = useMemo(() => guestsQuery.data?.data ?? [], [guestsQuery.data]);
-  const selected = rows.filter((r) => selectedIds.includes(r.id));
+  // Selection survives paging/search: bulk actions get every selected row, not just this page's
+  const { selectedIds, selectedRows: selected, onSelectionChange, clearSelection } = useCrossPageSelection(rows);
   const ids = () => selected.map((r) => r.id);
 
   const close = () => {
@@ -95,7 +99,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
     mutationFn: async ({ fn }: { fn: () => Promise<unknown>; success: string }) => fn(),
     onSuccess: (res, { success }) => {
       toast.success((res as { message?: string } | undefined)?.message || success);
-      setSelectedIds([]);
+      clearSelection();
       close();
       void queryClient.invalidateQueries({ queryKey: ["event-hosts", "guests", eventId, hostId] });
       void queryClient.invalidateQueries({ queryKey: EVENT_HOSTS_KEYS.report(eventId, hostId) });
@@ -250,7 +254,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
             onClick={() => {
               setType(c.type);
               setPage(1);
-              setSelectedIds([]);
+              clearSelection();
             }}
             className={cn(
               "rounded-2xl border p-4 text-center cursor-pointer transition-all hover:shadow-md",
@@ -268,7 +272,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
           <Input placeholder="بحث بالاسم أو الجوال..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
         </div>
         {type !== "all" && (
-          <Button variant="outline" onClick={() => { setType("all"); setPage(1); setSelectedIds([]); }}>عرض الكل</Button>
+          <Button variant="outline" onClick={() => { setType("all"); setPage(1); clearSelection(); }}>عرض الكل</Button>
         )}
         <Button variant="outline" className="ms-auto" isLoading={exportMutation.isPending} leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />} onClick={() => exportMutation.mutate()}>
           تحميل Excel
@@ -284,7 +288,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
           <Button size="sm" variant="secondary" leftIcon={<MessageSquare className="w-4 h-4" />} onClick={() => open({ kind: "pickMode", then: "custom" })}>رسالة مخصصة</Button>
           <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} onClick={() => open({ kind: "pickMode", then: "congratulation" })}>تهنئة</Button>
           <Button size="sm" variant="danger" leftIcon={<Trash2 className="w-4 h-4" />} onClick={() => open({ kind: "delete" })}>حذف</Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>إلغاء التحديد</Button>
+          <Button size="sm" variant="ghost" onClick={() => clearSelection()}>إلغاء التحديد</Button>
         </div>
       )}
 
@@ -300,7 +304,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
           keyExtractor={(r) => r.id}
           selectable={canBulk}
           selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          onSelectionChange={onSelectionChange}
         />
       )}
 

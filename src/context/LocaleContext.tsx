@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useSyncExternalStore,
 } from "react";
+import { ENV } from "@/constants/env";
 import { TRANSLATIONS, type TranslationDictionary } from "@/constants/i18n";
 import type { AppLocale, LayoutDirection } from "@/types";
 import { getStoredLocale, saveStoredLocale } from "@/utils/authStorage";
@@ -34,7 +35,7 @@ function subscribeLocale(callback: () => void): () => void {
 }
 
 function getLocaleSnapshot(): AppLocale {
-  return getStoredLocale();
+  return ENV.ENABLE_ENGLISH_UI ? getStoredLocale() : "ar";
 }
 
 function getServerLocaleSnapshot(): AppLocale {

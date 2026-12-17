@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import { RootProviders } from "@/components/Providers";
+import { ENV } from "@/constants/env";
+import { SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/constants/seo";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -11,9 +13,22 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "معزوم للدعوات الإلكترونية | Mazoom Invitations",
-  description:
-    "الحل الذكي لتنظيم المناسبات وإرسال الدعوات الإلكترونية وإدارة الحضور عبر QR Code",
+  metadataBase: new URL(ENV.SITE_URL),
+  title: {
+    default: "معزوم للدعوات الإلكترونية | Mazoom Invitations",
+    template: "%s | معزوم",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: "معزوم",
+  openGraph: {
+    type: "website",
+    locale: "ar_AR",
+    siteName: SITE_NAME,
+    title: "معزوم للدعوات الإلكترونية",
+    description: SITE_DESCRIPTION,
+    images: [SHARE_IMAGE],
+  },
+  twitter: { card: "summary", title: "معزوم للدعوات الإلكترونية", description: SITE_DESCRIPTION },
   icons: {
     icon: "/icons.jpeg",
   },

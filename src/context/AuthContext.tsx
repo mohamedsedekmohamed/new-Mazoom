@@ -5,10 +5,12 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { authService } from "@/services/auth.service";
 import type {
@@ -20,6 +22,7 @@ import type {
 } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import { clearAuthSession, getStoredSession, saveAuthSession } from "@/utils/authStorage";
+import { disconnectEcho } from "@/lib/echo";
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
@@ -78,6 +81,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     getAuthSnapshot,
     () => SERVER_SESSION
   );
+
+  // When the session ends or changes (logout, expired token, logout in another tab, another user signing in),
+  // drop everything cached for the previous user and close their realtime socket, so nothing of theirs is shown.
+  const queryClient = useQueryClient();
+  const previousToken = useRef(session.token);
+  useEffect(() => {
+    const prev = previousToken.current;
+    previousToken.current = session.token;
+    if (prev && prev !== session.token) {
+      queryClient.clear();
+      void disconnectEcho();
+    }
+  }, [session.token, queryClient]);
 
   const logout = useCallback(() => {
     clearAuthSession();

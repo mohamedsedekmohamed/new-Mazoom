@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { audioFileExtension } from "@/utils/audio";
 
 // Ogg/Opus is what WhatsApp uses for voice notes; browsers that can't record it fall back to WebM/Opus (Chrome) or MP4 (Safari)
 const MIME_CANDIDATES = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
-const extensionFor = (mime: string) => (mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm");
 
 export const canRecordVoice = () =>
   typeof window !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof MediaRecorder !== "undefined";
@@ -69,7 +69,7 @@ export function useWaVoiceRecorder(onRecorded: (file: File) => void) {
       chunksRef.current = [];
       release();
       if (cancelledRef.current || chunks.length === 0) return;
-      const file = new File(chunks, `voice-${Date.now()}.${extensionFor(type)}`, { type: type.split(";")[0] });
+      const file = new File(chunks, `voice-${Date.now()}.${audioFileExtension(type)}`, { type: type.split(";")[0] });
       onRecordedRef.current(file);
     };
 

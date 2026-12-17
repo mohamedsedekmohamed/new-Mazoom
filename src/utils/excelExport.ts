@@ -1,17 +1,32 @@
-import * as XLSX from "xlsx";
-import { saveAs } from "file-saver";
+import toast from "react-hot-toast";
 
 export interface ExcelColumn<T> {
   header: string;
   accessor: (row: T, index: number) => string | number | boolean | null | undefined;
 }
 
-export function exportToExcel<T>(params: {
+/**
+ * xlsx (~220 KB gzipped) and file-saver are loaded only when the user actually exports,
+ * instead of shipping with every page that has an Excel button.
+ */
+export async function exportToExcel<T>(params: {
   data: T[];
   columns: ExcelColumn<T>[];
   fileName: string;
   sheetName?: string;
-}): void {
+}): Promise<void> {
+  let XLSX: typeof import("xlsx");
+  let saveAs: typeof import("file-saver").saveAs;
+  try {
+    const [xlsx, fileSaver] = await Promise.all([import("xlsx"), import("file-saver")]);
+    XLSX = xlsx;
+    // file-saver is CommonJS (`module.exports = saveAs`): depending on the bundler it arrives as `saveAs` or `default`
+    saveAs = fileSaver.saveAs ?? (fileSaver as unknown as { default: typeof fileSaver.saveAs }).default;
+  } catch {
+    toast.error("تعذر تحميل أداة Excel، تحقق من الاتصال وحاول مرة أخرى");
+    return;
+  }
+
   const rows = params.data.map((row, idx) => {
     const record: Record<string, string | number | boolean> = {};
     for (const col of params.columns) {

@@ -606,21 +606,6 @@ export const eventsService = {
   },
 
   /**
-   * GET /admin/custom_host_voice_msgs/:eventId
-   * Retrieve host voice messages for a custom event.
-   */
-  getCustomHostVoiceMsgs: async (
-    eventId: string | number,
-    userId?: string | number
-  ): Promise<unknown> => {
-    const { data } = await api.get<unknown>(
-      `/admin/custom_host_voice_msgs/${eventId}`,
-      userId !== undefined ? { params: { user_id: userId } } : {}
-    );
-    return data;
-  },
-
-  /**
    * POST /admin/custom_user_memory
    * Fetch memories for a specific custom event guest.
    */
@@ -633,29 +618,6 @@ export const eventsService = {
     return data.memories ?? [];
   },
 
-  /**
-   * POST /admin/send-custom-message
-   * Send a custom message with optional image attachment (old_send / new_send) to event guests.
-   */
-  sendCustomMessageWithFile: async (payload: {
-    event_id: string | number;
-    message: string;
-    sending_type: "old_send" | "new_send";
-    image?: File | null;
-    users: Array<{ id: string | number; users_count: string | number }>;
-  }): Promise<{ message?: string }> => {
-    const fd = new FormData();
-    fd.append("sending_type", payload.sending_type);
-    fd.append("event_id", String(payload.event_id));
-    fd.append("message", payload.message);
-    if (payload.image) fd.append("image", payload.image);
-    payload.users.forEach((u, i) => {
-      fd.append(`users[${i}][id]`, String(u.id));
-      fd.append(`users[${i}][users_count]`, String(u.users_count));
-    });
-    const { data } = await api.post<{ message?: string }>("/admin/send-custom-message", fd);
-    return data;
-  },
   /**
    * GET /admin/events/:id/send-events or /admin/custom_events/:id/send-events
    * Fetch the list of guests eligible to receive broadcast invitations.

@@ -111,7 +111,7 @@ The card used to open the generic list. It now links to its own pages under `all
 | `event_host/[hostId]/add-member` (admin, employee) | AddVistoreFromHost.jsx | `POST user_save_event_users`, one request per row |
 | `event_host/[hostId]/voices` | Congratulationvoice.jsx?user_id | `GET event_host/voice_msgs/:id?user_id` |
 
-⚠️ The voice-call button only starts and ends the call session through the API. Joining the audio (Agora in the old page) is not wired. The new app's existing chat tab has the same limit.
+✅ Update: calls now join the Agora audio/video with the session's `app_id`/`token` (`components/chat/useHostCalls.tsx` + `lib/agora.ts`). The note that only the API session was started is no longer true.
 
 **Rule applied:** pages that were commented out or not routed in the old `AppRoute.jsx` are not ported: `EditVistoreFromHost.jsx`, `Reminders.jsx` (card commented out), the send tab's "إرسال دعوة / تم الإرسال" row action (commented out, now removed) and its bulk reminder button.
 
@@ -247,7 +247,7 @@ A = admin, E = employee, S = scan_employee.
 - [ ] Private send tab: invitations, QR resend and location reach private guests (custom endpoints)
 - [ ] Private send tab: copy link opens `event-login-custom/{uu_id}`; host voice messages load by `user_id`
 - [ ] Decide whether the event-user history page (old `/dashboard/event-user-history/:id`) is needed
-- [ ] `mediaService.sendInvitationBroadcast` has no callers left: remove it if nothing outside this scope needs it
+- [x] `mediaService.sendInvitationBroadcast` had no callers: removed, with the other unused service methods
 
 ### 3.14 Public guest pages `(public-events)` — API parity
 
@@ -261,3 +261,10 @@ A = admin, E = employee, S = scan_employee.
 | `/custom-memories/:id` | CustomMemories.jsx | GET `/api/user/memories/custom_memories/:id`, POST `send_custom_memories` (images[i], custom_user_id from GET) | **Fixed**: was sending `event_user_id` and `images[]` |
 
 Not verified against a real invitation code (none available); old memories page allowed several photos per upload, the new one sends one at a time.
+
+## 7. Follow-up fixes (after the audit)
+
+- Bulk actions in the send tab, report drill-downs and host guests page sent only the rows of the current page while the counter showed every selected row (selection survives paging). They now send every selected row (`hooks/useCrossPageSelection.ts`).
+- Logout, an expired token or a logout in another tab now clear the React Query cache and close the realtime socket, so the next user on the same browser never sees the previous user's data (`context/AuthContext.tsx`). A 401 on a guest page without a session no longer redirects to the admin login (`lib/axios.ts`).
+- Send-tab, report and host-guest lists refresh every 30s while visible and on tab focus, so delivery/read statuses update without a reload (`LIVE_STATUS_QUERY` in `lib/queryClient.ts`).
+- Still open (need a decision): §3.5 scan_employee tabs, the event-user history page (§3.8 p), and permanent bulk delete on the private deleted tab (§4.1 d).

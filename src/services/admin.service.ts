@@ -33,8 +33,6 @@ import type {
 } from "@/types";
 
 export const ADMIN_KEYS = {
-  resource: (key: string, page?: number, search?: string) =>
-    ["admin", key, { page, search }] as const,
   detail: (key: string, id: string | number) => ["admin", key, "detail", String(id)] as const,
   settings: ["admin", "settings"] as const,
 };

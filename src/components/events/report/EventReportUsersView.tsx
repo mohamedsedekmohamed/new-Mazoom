@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LIVE_STATUS_QUERY } from "@/lib/queryClient";
 import toast from "react-hot-toast";
 import {
   AlertTriangle,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useCrossPageSelection } from "@/hooks/useCrossPageSelection";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import {
@@ -84,7 +86,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 400);
   const [phoneSettingId, setPhoneSettingId] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [editing, setEditing] = useState<{ id: number; mobile: string } | null>(null);
 
@@ -98,6 +99,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const listQuery = useQuery({
     queryKey: EVENT_REPORTS_KEYS.list(cfg.path, eventId, page, debounced),
     queryFn: () => eventReportsService.getList(cfg, eventId, page, debounced),
+    ...LIVE_STATUS_QUERY,
   });
   const needsPhone = cfg.bulk.some((a) => ["meta", "custom", "congratulation", "remember", "wedding", "failTemplate"].includes(a));
   const phonesQuery = useQuery({
@@ -107,7 +109,8 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   });
 
   const rows = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
-  const selected = rows.filter((r) => selectedIds.includes(r.id));
+  // Selection survives paging/search: bulk actions get every selected row, not just this page's
+  const { selectedIds, selectedRows: selected, onSelectionChange, clearSelection } = useCrossPageSelection(rows);
   const ids = () => selected.map((r) => r.id);
 
   const close = () => {
@@ -124,7 +127,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
     mutationFn: async ({ fn }: { fn: () => Promise<unknown>; success: string; keepSelection?: boolean }) => fn(),
     onSuccess: (res, { success, keepSelection }) => {
       toast.success((res as { message?: string } | undefined)?.message || success);
-      if (!keepSelection) setSelectedIds([]);
+      if (!keepSelection) clearSelection();
       close();
       setEditing(null);
       void queryClient.invalidateQueries({ queryKey: ["event-reports"] });
@@ -370,7 +373,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
               حذف
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>إلغاء التحديد</Button>
+          <Button size="sm" variant="ghost" onClick={() => clearSelection()}>إلغاء التحديد</Button>
         </div>
       )}
 
@@ -386,7 +389,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
           keyExtractor={(r) => r.id}
           selectable={canBulk && cfg.bulk.length > 0}
           selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
+          onSelectionChange={onSelectionChange}
         />
       )}
 

@@ -4,7 +4,6 @@ import type {
   CallEndReason,
   CallSessionPayload,
   CallType,
-  ChatConversation,
   ChatMessage,
   ChatMessagesPage,
   MemoryItem,
@@ -69,18 +68,6 @@ export const mediaService = {
     return data;
   },
 
-  /** Guest Photo Memories (Public Guest Portal) */
-  getMemories: async (
-    codeOrId: string | number,
-    isCustom = false
-  ): Promise<MemoryItem[]> => {
-    const endpoint = isCustom
-      ? `/api/user/memories/custom_memories/${codeOrId}`
-      : `/api/user/memories/event_code_memory/${codeOrId}`;
-    const { data } = await api.get<{ memories?: MemoryItem[]; data?: MemoryItem[] }>(endpoint);
-    return data.memories ?? data.data ?? [];
-  },
-
   /** Admin Dashboard Event Memories (Kwmemories / BestCustomMemories) */
   getAdminEventMemories: async (
     eventId: string | number,
@@ -95,35 +82,6 @@ export const mediaService = {
           params: { event_id: eventId, page },
         });
     return extractPaginated<MemoryItem>(data, "memories");
-  },
-
-  uploadMemories: async (
-    formData: FormData,
-    isCustom = false
-  ): Promise<{ message?: string }> => {
-    const endpoint = isCustom
-      ? "/api/user/memories/send_custom_memories"
-      : "/api/user/memories/send_memories";
-    const { data } = await api.post<{ message?: string }>(endpoint, formData);
-    return data;
-  },
-
-  /** Broadcasts & WhatsApp Send endpoints */
-  sendInvitationBroadcast: async (
-    endpoint: string,
-    payload: FormData | Record<string, unknown>
-  ): Promise<{ message?: string }> => {
-    const { data } = await api.post<{ message?: string }>(endpoint, payload);
-    return data;
-  },
-
-  /** Admin Chat Conversations & Messages */
-  getConversations: async (): Promise<ChatConversation[]> => {
-    const { data } = await api.get<{
-      conversations?: ChatConversation[];
-      data?: ChatConversation[];
-    }>("/api/admin/user_chat/conversations");
-    return data.conversations ?? data.data ?? [];
   },
 
   /**
@@ -197,16 +155,6 @@ export const mediaService = {
   endCall: async (channelName: string, reason: CallEndReason): Promise<void> => {
     await api.post("/api/admin/user_chat/call/end", { channel_name: channelName, reason });
   },
-  /**
-   * GET /admin/watts_chat
-   * Fetch WhatsApp Meta conversation history for a guest phone number.
-   */
-  /** GET /admin/watts_chat?phone&phone_numer_id — Meta WhatsApp conversation with one number */
-  getWattsChat: async (params: { phone: string; phone_numer_id: string | number }): Promise<WattsChatMessage[]> => {
-    const { data } = await api.get<{ data?: WattsChatMessage[] }>("/admin/watts_chat", { params });
-    return data.data ?? [];
-  },
-
   /** POST /admin/send_message { phone, phone_numer_id, message } — legacy KwWhatsapp.jsx reply box */
   /** phone_numer_id = new_settings row id (not the raw Meta phone number id) */
   getWattsChatMeta: async (params: { phone: string; phone_numer_id: string | number }): Promise<MetaChatMessage[]> => {

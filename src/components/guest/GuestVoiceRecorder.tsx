@@ -6,6 +6,7 @@ import { Mic, Send, Square, Trash2 } from "lucide-react";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { mediaService } from "@/services/media.service";
 import { parseApiError } from "@/utils/apiError";
+import { audioFileExtension } from "@/utils/audio";
 import { Button } from "@/components/ui/Button";
 
 interface GuestVoiceRecorderProps {
@@ -52,7 +53,8 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
       };
 
       recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/wav" });
+        // Label the file with what the browser really recorded (WebM/Ogg on Chrome/Android, MP4 on iPhone), not "wav"
+        const blob = new Blob(chunksRef.current, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
         setAudioBlob(blob);
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -83,7 +85,7 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
         fd.append("event_user_id", String(eventUserId));
         fd.append("sender_name", senderName);
       }
-      fd.append("voice", audioBlob, "voice-message.wav");
+      fd.append("voice", audioBlob, `voice-message.${audioFileExtension(audioBlob.type)}`);
 
       await mediaService.uploadVoiceGreeting(fd, isCustom);
       toast.success("تم إرسال التهنئة الصوتية بنجاح");

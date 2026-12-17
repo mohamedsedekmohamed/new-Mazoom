@@ -199,16 +199,6 @@ export const customEventsService = {
     await api.delete(`/admin/events/voice_msgs/delete/${id}`);
   },
 
-  /** POST /admin/custom_event_memory?custom_event_id= → { memories } (Memory.jsx) */
-  getEventMemoryUsers: async (
-    eventId: string | number
-  ): Promise<Array<{ id: number; name?: string; mobile?: string; image?: string | null }>> => {
-    const { data } = await api.post<{
-      memories?: Array<{ id: number; name?: string; mobile?: string; image?: string | null }>;
-    }>("/admin/custom_event_memory", undefined, { params: { custom_event_id: eventId } });
-    return data.memories ?? [];
-  },
-
   // ─── Event hosts (HostCustomEvent.jsx / EventHost/*) ─────────────────────
 
   /** GET /admin/event_host/custom/:id?page&search → { Item: paginated } */

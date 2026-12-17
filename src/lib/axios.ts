@@ -43,7 +43,8 @@ api.interceptors.response.use(
     const requestUrl = axios.isAxiosError(error) ? error.config?.url ?? "" : "";
     const isLoginRequest = requestUrl.includes("/api/login_admin");
 
-    if (status === 401 && !isLoginRequest && typeof window !== "undefined") {
+    // Only a signed-in session can expire: a 401 on a public guest page (no token) must not redirect to the admin login
+    if (status === 401 && !isLoginRequest && typeof window !== "undefined" && getToken()) {
       clearAuthSession();
       window.dispatchEvent(new CustomEvent("auth:logout"));
     }

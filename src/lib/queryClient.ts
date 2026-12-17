@@ -24,3 +24,9 @@ export function createQueryClient(): QueryClient {
     },
   });
 }
+
+/**
+ * For lists whose rows change on their own (WhatsApp sent → delivered → read, accept/scan counts):
+ * refresh every 30s while the tab is visible (React Query pauses it in the background) and when the tab regains focus.
+ */
+export const LIVE_STATUS_QUERY = { refetchInterval: 30_000, refetchOnWindowFocus: true } as const;

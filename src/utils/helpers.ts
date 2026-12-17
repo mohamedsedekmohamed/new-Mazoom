@@ -70,3 +70,18 @@ export function safeExternalUrl(url: string | null | undefined): string {
     return "";
   }
 }
+
+/**
+ * Chat bubble time in the viewer's local timezone: "10:50 م" for today, "16 ديسمبر، 10:50 م" for older messages.
+ * Accepts ISO strings (the API sends UTC with "Z"); returns "" for empty or unparseable values.
+ */
+export function formatChatTime(value: string | null | undefined, now: Date = new Date(), locale = "ar-EG"): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const time = date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === now.toDateString()) return time;
+  const sameYear = date.getFullYear() === now.getFullYear();
+  const day = date.toLocaleDateString(locale, { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) });
+  return `${day}، ${time}`;
+}

@@ -21,6 +21,7 @@ npm run dev                  # http://localhost:3000
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Type-check only |
+| `npm test` | Unit tests (Vitest + jsdom): selection across pages, logout cleanup, Excel export, helpers |
 
 ## Environment variables
 
@@ -30,8 +31,10 @@ All of them are public (bundled into the browser), so never store secrets here.
 | Variable | Required | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | No | Defaults to `https://mazoom.online` |
+| `NEXT_PUBLIC_SITE_URL` | No | Public address of this site, for canonical URLs, `sitemap.xml` and link previews. Defaults to `https://www.mazoominvitations.com` |
 | `NEXT_PUBLIC_PUSHER_*` | No | Realtime chat/calls (Laravel websockets on mazoom.online). Defaults are built in; the Pusher app key is public. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Yes (for maps) | Needs **Maps JavaScript API** and **Places API** enabled. Restrict it in Google Cloud Console to your domains (HTTP referrers) and to those APIs only. Without it the location pickers will not load. |
+| `NEXT_PUBLIC_ENABLE_ENGLISH_UI` | No | `true` shows the AR/EN switchers. Keep it off until the UI text is translated: most screens still have Arabic text written in the components. |
 
 ## Project structure
 

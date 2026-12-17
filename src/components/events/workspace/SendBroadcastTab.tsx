@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LIVE_STATUS_QUERY } from "@/lib/queryClient";
 import toast from "react-hot-toast";
 import {
   Bell,
@@ -29,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useCrossPageSelection } from "@/hooks/useCrossPageSelection";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import {
@@ -121,7 +123,6 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   const [status, setStatus] = useState<SendStatusFilter>("all");
   const [qrSent, setQrSent] = useState<QrSentFilter>("");
   const [phoneSettingId, setPhoneSettingId] = useState("");
-  const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   // dialog form state
@@ -137,6 +138,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   const listQuery = useQuery({
     queryKey: SEND_EVENTS_KEYS.list(eventId, filters),
     queryFn: () => sendEventsService.getList(eventId, filters),
+    ...LIVE_STATUS_QUERY,
   });
   const phonesQuery = useQuery({
     queryKey: ["send-broadcast", "phones"],
@@ -144,7 +146,8 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   });
 
   const users = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
-  const selectedUsers = users.filter((u) => selectedIds.includes(u.id));
+  // Selection survives paging/search: bulk actions get every selected row, not just this page's
+  const { selectedIds, selectedRows: selectedUsers, onSelectionChange, clearSelection: resetSelection } = useCrossPageSelection(users);
 
   const close = () => {
     setDialog(null);
@@ -161,7 +164,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
     onSuccess: (res, { success, clearSelection }) => {
       const msg = (res as { message?: string } | undefined)?.message;
       toast.success(success ?? msg ?? "تم التنفيذ بنجاح ✅");
-      if (clearSelection) setSelectedIds([]);
+      if (clearSelection) resetSelection();
       close();
       void queryClient.invalidateQueries({ queryKey: ["send-events", eventId] });
     },
@@ -472,7 +475,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                   <Button size="sm" variant="danger" leftIcon={<Trash2 className="w-4 h-4" />} onClick={() => setDialog({ kind: "delete" })}>
                     حذف
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+                  <Button size="sm" variant="ghost" onClick={resetSelection}>
                     إلغاء التحديد
                   </Button>
                 </>
@@ -496,7 +499,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         keyExtractor={(u) => u.id}
         selectable
         selectedIds={selectedIds}
-        onSelectionChange={setSelectedIds}
+        onSelectionChange={onSelectionChange}
       />
 
       {/* ─── Dialogs ─── */}

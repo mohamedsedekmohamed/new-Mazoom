@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocale } from "@/context/LocaleContext";
 import { THEME_COLOR_MAP, useTheme } from "@/context/ThemeContext";
 import type { FontSize, ThemeColor } from "@/types";
+import { ENV } from "@/constants/env";
 import { cn } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 
@@ -159,38 +160,40 @@ export default function ProfileSettingsPage() {
           </div>
 
           {/* Language */}
-          <div className="space-y-2.5">
-            <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
-              <Languages className="w-4 h-4" />
-              <span>{t.dashboard.directionLabel}</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setLocale("ar")}
-                className={cn(
-                  "py-2.5 rounded-xl border text-xs font-bold cursor-pointer",
-                  locale === "ar"
-                    ? "border-primary bg-primary text-white"
-                    : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                )}
-              >
-                العربية (RTL)
-              </button>
-              <button
-                type="button"
-                onClick={() => setLocale("en")}
-                className={cn(
-                  "py-2.5 rounded-xl border text-xs font-bold cursor-pointer",
-                  locale === "en"
-                    ? "border-primary bg-primary text-white"
-                    : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                )}
-              >
-                English (LTR)
-              </button>
+          {ENV.ENABLE_ENGLISH_UI && (
+            <div className="space-y-2.5">
+              <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <Languages className="w-4 h-4" />
+                <span>{t.dashboard.directionLabel}</span>
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLocale("ar")}
+                  className={cn(
+                    "py-2.5 rounded-xl border text-xs font-bold cursor-pointer",
+                    locale === "ar"
+                      ? "border-primary bg-primary text-white"
+                      : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                  )}
+                >
+                  العربية (RTL)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLocale("en")}
+                  className={cn(
+                    "py-2.5 rounded-xl border text-xs font-bold cursor-pointer",
+                    locale === "en"
+                      ? "border-primary bg-primary text-white"
+                      : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                  )}
+                >
+                  English (LTR)
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

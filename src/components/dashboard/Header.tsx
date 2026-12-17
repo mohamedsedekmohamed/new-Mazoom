@@ -6,6 +6,7 @@ import { Languages, Menu, Moon, Palette, Sun, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLocale } from "@/context/LocaleContext";
 import { useTheme } from "@/context/ThemeContext";
+import { ENV } from "@/constants/env";
 import { cn } from "@/utils/helpers";
 import { GlobalNavbarSearch } from "@/components/dashboard/GlobalNavbarSearch";
 import { NavigationProgressBar } from "@/components/dashboard/NavigationProgressBar";
@@ -41,15 +42,17 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
 
       <div className="flex items-center gap-2">
         {/* Language Toggle (AR RTL / EN LTR) */}
-        <button
-          type="button"
-          onClick={toggleLocale}
-          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
-          title={t.common.language}
-        >
-          <Languages className="w-4 h-4 text-primary" />
-          <span>{locale === "ar" ? "EN" : "AR"}</span>
-        </button>
+        {ENV.ENABLE_ENGLISH_UI && (
+          <button
+            type="button"
+            onClick={toggleLocale}
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            title={t.common.language}
+          >
+            <Languages className="w-4 h-4 text-primary" />
+            <span>{locale === "ar" ? "EN" : "AR"}</span>
+          </button>
+        )}
 
         {/* Quick Light / Dark Mode Toggle */}
         <button

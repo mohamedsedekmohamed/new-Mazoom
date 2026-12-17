@@ -27,7 +27,7 @@ import { ENV } from "@/constants/env";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { WA_WEB_KEYS, waWebService, type WaMessage, type WaSendPayload, type WaSendType } from "@/services/waWeb.service";
 import { parseApiError } from "@/utils/apiError";
-import { cn, formatFileSize, safeExternalUrl } from "@/utils/helpers";
+import { cn, formatChatTime, formatFileSize, safeExternalUrl } from "@/utils/helpers";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -439,7 +439,9 @@ export const WhatsappWebView: React.FC = () => {
                             )}
                             {showBody && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                             <span className={cn("mt-1 flex items-center gap-1 text-[10px]", mine ? "text-white/70" : "text-slate-400")}>
-                              {m.message_timestamp}
+                              <time dateTime={m.message_timestamp} title={m.message_timestamp}>
+                                {formatChatTime(m.message_timestamp)}
+                              </time>
                               {mine && <StatusMark status={m.status} />}
                             </span>
                           </div>
