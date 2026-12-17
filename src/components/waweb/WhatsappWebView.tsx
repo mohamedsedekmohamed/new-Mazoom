@@ -1,21 +1,50 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { AlertCircle, Check, CheckCheck, LogOut, MessageCircle, PhoneOff, Plus, QrCode, RefreshCw, Search, Send, Smartphone } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  CheckCheck,
+  FileText,
+  LogOut,
+  MessageCircle,
+  Mic,
+  Paperclip,
+  PhoneOff,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Search,
+  Send,
+  Smartphone,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
 import { ENV } from "@/constants/env";
-import { WA_WEB_KEYS, waWebService, type WaMessage, type WaSendType } from "@/services/waWeb.service";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
+import { WA_WEB_KEYS, waWebService, type WaMessage, type WaSendPayload, type WaSendType } from "@/services/waWeb.service";
 import { parseApiError } from "@/utils/apiError";
-import { cn, safeExternalUrl } from "@/utils/helpers";
+import { cn, formatFileSize, safeExternalUrl } from "@/utils/helpers";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Modal } from "@/components/ui/Modal";
+import { WaVoiceNote, formatClock } from "@/components/waweb/WaVoiceNote";
+import { canRecordVoice, useWaVoiceRecorder } from "@/components/waweb/useWaVoiceRecorder";
 
 const SESSION_KEY_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const isQrImage = (v?: string | null) => Boolean(v && v.startsWith("data:image/"));
+
+const AUDIO_MESSAGE_TYPES = new Set(["audio", "ptt", "voice"]);
+/** Bodies like "[audio]" / "[image]" are placeholders the backend stores for media without a caption */
+const isMediaPlaceholder = (body?: string | null) => /^\[[a-z_]+\]$/i.test(body?.trim() ?? "");
+const sendTypeForFile = (f: File): WaSendType =>
+  f.type.startsWith("image/") ? "image" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio" : "document";
+const ACCEPT_BY_TYPE: Partial<Record<WaSendType, string>> = { image: "image/*", video: "video/*", audio: "audio/*" };
 
 const STATE_UI: Record<string, { label: string; variant: "success" | "warning" | "danger" | "neutral" }> = {
   connected: { label: "متصل", variant: "success" },
@@ -51,6 +80,10 @@ export const WhatsappWebView: React.FC = () => {
   const [text, setText] = useState("");
   const [mediaUrl, setMediaUrl] = useState("");
   const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const audioPreviewUrl = useObjectUrl(sendType === "audio" ? file : null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [socketLive, setSocketLive] = useState(false);
@@ -158,25 +191,47 @@ export const WhatsappWebView: React.FC = () => {
   });
 
   const activeChat = chatsQuery.data?.find((c) => c.jid === activeJid);
+
+  const clearFile = useCallback(() => {
+    setFile(null);
+    setFileName("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }, []);
+
+  /** A picked or recorded file replaces the URL; the type follows the file and its name is pre-filled (editable) */
+  const attachFile = useCallback((f: File) => {
+    setFile(f);
+    setFileName(f.name);
+    setMediaUrl("");
+    setSendType(sendTypeForFile(f));
+  }, []);
+
+  const recorder = useWaVoiceRecorder(attachFile);
+  const startRecording = () => {
+    if (!canRecordVoice()) {
+      toast.error("المتصفح لا يدعم تسجيل الصوت");
+      return;
+    }
+    recorder.start().catch(() => toast.error("تعذر الوصول إلى الميكروفون، تأكد من منح الصلاحية"));
+  };
+
   const sendMutation = useMutation({
-    mutationFn: () => {
-      const to = activeChat?.phone || (activeJid ?? "").split("@")[0] || "";
-      return waWebService.sendMessage(selectedKey, {
-        to,
-        type: sendType,
-        ...(sendType === "text"
-          ? { text: text.trim() }
-          : { media_url: mediaUrl.trim(), caption: text.trim() || undefined, file_name: sendType === "document" ? fileName.trim() || undefined : undefined }),
-      });
-    },
-    onSuccess: () => {
-      setText("");
+    mutationFn: (payload: WaSendPayload) => waWebService.sendMessage(selectedKey, payload, setUploadPct),
+    onSuccess: (_d, payload) => {
+      // Voice notes have no caption, so any text typed before recording is kept
+      if (payload.type !== "audio") setText("");
       setMediaUrl("");
-      setFileName("");
+      if (payload.file) {
+        clearFile();
+        setSendType("text");
+      } else {
+        setFileName("");
+      }
       void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.messages(selectedKey, activeJid ?? "") });
       void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.chats(selectedKey) });
     },
     onError: (err) => toast.error(parseApiError(err, "فشل إرسال الرسالة").message),
+    onSettled: () => setUploadPct(null),
   });
 
   const rejectCallMutation = useMutation({
@@ -186,11 +241,30 @@ export const WhatsappWebView: React.FC = () => {
 
   const submitSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (sendType === "text" ? !text.trim() : !safeExternalUrl(mediaUrl)) {
-      toast.error(sendType === "text" ? "اكتب رسالة أولاً" : "أدخل رابط ملف صحيح يبدأ بـ https://");
+    if (sendMutation.isPending) return;
+    // The API accepts the full jid; an @lid jid's number part is not a phone number, so never strip it
+    const to = activeChat?.phone || activeJid || "";
+
+    if (sendType === "text") {
+      if (!text.trim()) {
+        toast.error("اكتب رسالة أولاً");
+        return;
+      }
+      sendMutation.mutate({ to, type: "text", text: text.trim() });
       return;
     }
-    sendMutation.mutate();
+
+    if (!file && !safeExternalUrl(mediaUrl)) {
+      toast.error("اختر ملفاً أو أدخل رابطاً صحيحاً يبدأ بـ https://");
+      return;
+    }
+    const caption = sendType === "audio" ? undefined : text.trim() || undefined;
+    const name = fileName.trim() || undefined;
+    sendMutation.mutate(
+      file
+        ? { to, type: sendType, caption, file, file_name: name ?? file.name }
+        : { to, type: sendType, caption, media_url: mediaUrl.trim(), file_name: name }
+    );
   };
 
   const filteredChats = (chatsQuery.data ?? []).filter((c) => {
@@ -344,17 +418,26 @@ export const WhatsappWebView: React.FC = () => {
                     messages.map((m: WaMessage) => {
                       const mine = Number(m.from_me) === 1 || m.from_me === true;
                       const media = safeExternalUrl(m.media_url);
+                      const type = (m.message_type ?? "").toLowerCase();
+                      const isAudio = AUDIO_MESSAGE_TYPES.has(type);
+                      const showBody = Boolean(m.body) && !((media || isAudio) && isMediaPlaceholder(m.body));
                       return (
                         <div key={m.message_id ?? m.id} className={cn("flex", mine ? "justify-start" : "justify-end")}>
                           <div className={cn("max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm", mine ? "bg-primary text-white" : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100")}>
-                            {media && m.message_type === "image" && <img src={media} alt="" className="mb-1.5 max-h-60 rounded-xl" />}
-                            {media && m.message_type === "video" && <video controls src={media} className="mb-1.5 max-h-60 rounded-xl" />}
-                            {media && m.message_type !== "image" && m.message_type !== "video" && (
+                            {media && type === "image" && <img src={media} alt="" className="mb-1.5 max-h-60 rounded-xl" />}
+                            {media && type === "video" && <video controls src={media} className="mb-1.5 max-h-60 rounded-xl" />}
+                            {media && isAudio && <WaVoiceNote src={media} mine={mine} />}
+                            {!media && isAudio && (
+                              <p className="flex items-center gap-1.5 opacity-80">
+                                <Mic className="h-4 w-4" /> رسالة صوتية غير متاحة
+                              </p>
+                            )}
+                            {media && type !== "image" && type !== "video" && !isAudio && (
                               <a href={media} target="_blank" rel="noopener noreferrer" className="mb-1 block underline">
                                 📎 فتح المرفق
                               </a>
                             )}
-                            {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
+                            {showBody && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                             <span className={cn("mt-1 flex items-center gap-1 text-[10px]", mine ? "text-white/70" : "text-slate-400")}>
                               {m.message_timestamp}
                               {mine && <StatusMark status={m.status} />}
@@ -367,28 +450,134 @@ export const WhatsappWebView: React.FC = () => {
                   <div ref={endRef} />
                 </div>
                 <form onSubmit={submitSend} className="space-y-2 border-t border-slate-100 dark:border-slate-700 p-3">
-                  <div className="flex gap-2">
-                    <div className="w-36 shrink-0">
-                      <Select
-                        value={sendType}
-                        onChange={(e) => setSendType(e.target.value as WaSendType)}
-                        options={[
-                          { label: "نص", value: "text" },
-                          { label: "صورة", value: "image" },
-                          { label: "فيديو", value: "video" },
-                          { label: "مستند", value: "document" },
-                        ]}
-                      />
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    accept={ACCEPT_BY_TYPE[sendType]}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0];
+                      if (picked) attachFile(picked);
+                    }}
+                  />
+                  {recorder.recording ? (
+                    <div className="flex items-center gap-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10 dark:text-red-300">
+                      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
+                      <span className="flex-1">
+                        جاري التسجيل{" "}
+                        <span dir="ltr" className="font-bold">
+                          {formatClock(recorder.seconds)}
+                        </span>
+                      </span>
+                      <Button size="sm" variant="ghost" leftIcon={<Trash2 className="h-4 w-4" />} onClick={recorder.cancel}>
+                        إلغاء
+                      </Button>
+                      <Button size="sm" variant="danger" leftIcon={<Square className="h-4 w-4" />} onClick={recorder.stop}>
+                        إيقاف
+                      </Button>
                     </div>
-                    {sendType !== "text" && <Input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="رابط الملف https://..." dir="ltr" />}
-                    {sendType === "document" && <Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="اسم الملف (invite.pdf)" dir="ltr" />}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={sendType === "text" ? "اكتب رسالة..." : "وصف (اختياري)"} />
-                    <Button type="submit" isLoading={sendMutation.isPending} leftIcon={<Send className="h-4 w-4" />}>
-                      إرسال
-                    </Button>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        <div className="w-36 shrink-0">
+                          <Select
+                            value={sendType}
+                            disabled={sendMutation.isPending}
+                            onChange={(e) => {
+                              const next = e.target.value as WaSendType;
+                              setSendType(next);
+                              if (next === "text") clearFile();
+                            }}
+                            options={[
+                              { label: "نص", value: "text" },
+                              { label: "صورة", value: "image" },
+                              { label: "فيديو", value: "video" },
+                              { label: "مستند", value: "document" },
+                              { label: "صوت", value: "audio" },
+                            ]}
+                          />
+                        </div>
+                        {sendType !== "text" &&
+                          (file ? (
+                            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+                              {sendType === "audio" ? <Mic className="h-4 w-4 shrink-0 text-primary" /> : <FileText className="h-4 w-4 shrink-0 text-primary" />}
+                              <span className="min-w-0 flex-1 truncate" dir="ltr">
+                                {file.name}
+                              </span>
+                              <span className="shrink-0 text-xs text-slate-400" dir="ltr">
+                                {formatFileSize(file.size)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={clearFile}
+                                disabled={sendMutation.isPending}
+                                aria-label="إزالة الملف"
+                                className="shrink-0 cursor-pointer rounded-full p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <Input
+                              containerClassName="min-w-[200px] flex-1"
+                              value={mediaUrl}
+                              onChange={(e) => setMediaUrl(e.target.value)}
+                              placeholder="رابط الملف https://... أو ارفع ملف من 📎"
+                              dir="ltr"
+                            />
+                          ))}
+                        {sendType !== "text" && (
+                          <Input
+                            containerClassName="w-full sm:w-56"
+                            value={fileName}
+                            onChange={(e) => setFileName(e.target.value)}
+                            placeholder="اسم الملف عند الإرسال (اختياري)"
+                            dir="ltr"
+                          />
+                        )}
+                      </div>
+                      {audioPreviewUrl && <audio controls src={audioPreviewUrl} className="h-10 w-full" dir="ltr" />}
+                      <div className="flex gap-2">
+                        <Input
+                          containerClassName="min-w-0 flex-1"
+                          value={text}
+                          onChange={(e) => setText(e.target.value)}
+                          disabled={sendType === "audio"}
+                          placeholder={sendType === "text" ? "اكتب رسالة..." : sendType === "audio" ? "الرسائل الصوتية بدون وصف" : "وصف (اختياري)"}
+                        />
+                        {!file && (
+                          <>
+                            <Button
+                              variant="outline"
+                              aria-label="إرفاق ملف"
+                              title="إرفاق ملف"
+                              disabled={sendMutation.isPending}
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Paperclip className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              aria-label="تسجيل رسالة صوتية"
+                              title="تسجيل رسالة صوتية"
+                              disabled={sendMutation.isPending}
+                              onClick={startRecording}
+                            >
+                              <Mic className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          type="submit"
+                          isLoading={sendMutation.isPending}
+                          loadingText={uploadPct !== null ? `${uploadPct}%` : undefined}
+                          leftIcon={<Send className="h-4 w-4" />}
+                        >
+                          إرسال
+                        </Button>
+                      </div>
+                    </>
+                  )}
                 </form>
               </>
             )}

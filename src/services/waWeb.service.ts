@@ -49,7 +49,21 @@ export interface WaMessage {
   message_timestamp?: string;
 }
 
-export type WaSendType = "text" | "image" | "video" | "document";
+export type WaSendType = "text" | "image" | "video" | "document" | "audio";
+
+/**
+ * Body of POST messages/send. Media comes either as an uploaded `file` (sent as multipart/form-data)
+ * or as a direct `media_url` (sent as JSON). `file_name` is the name the recipient sees.
+ */
+export interface WaSendPayload {
+  to: string;
+  type: WaSendType;
+  text?: string;
+  media_url?: string;
+  file?: File | Blob;
+  file_name?: string;
+  caption?: string;
+}
 
 export const WA_WEB_KEYS = {
   sessions: ["wa-web", "sessions"] as const,
@@ -86,11 +100,26 @@ export const waWebService = {
     });
     return data.data ?? [];
   },
-  sendMessage: async (
-    sessionKey: string,
-    payload: { to: string; type: WaSendType; text?: string; media_url?: string; caption?: string; file_name?: string }
-  ): Promise<void> => {
-    await api.post(`${base(sessionKey)}/messages/send`, payload);
+  sendMessage: async (sessionKey: string, payload: WaSendPayload, onUploadProgress?: (percent: number) => void): Promise<void> => {
+    const url = `${base(sessionKey)}/messages/send`;
+    const { file, ...fields } = payload;
+    if (!file) {
+      await api.post(url, fields);
+      return;
+    }
+
+    const fd = new FormData();
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined && value !== "") fd.append(key, String(value));
+    }
+    fd.append("file", file, fields.file_name || (file instanceof File ? file.name : "file"));
+    await api.post(url, fd, {
+      // The backend has no size limit, so large uploads must not be cut at the client's default 30s timeout
+      timeout: 0,
+      onUploadProgress: (e) => {
+        if (onUploadProgress && e.total) onUploadProgress(Math.round((e.loaded / e.total) * 100));
+      },
+    });
   },
   rejectCall: async (sessionKey: string, callId: string, callFrom: string): Promise<void> => {
     await api.post(`${base(sessionKey)}/calls/reject`, { call_id: callId, call_from: callFrom });

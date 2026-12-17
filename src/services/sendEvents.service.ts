@@ -205,6 +205,12 @@ export const sendEventsService = {
     p.ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
     return post("/admin/remember-users-to-event", fd);
   },
+  /**
+   * "التذكير بالصورة": schedules the image reminder for the given guests.
+   * POST /admin/events/send-reminders { event_users: [ids], reminder_at: "YYYY-MM-DD HH:mm:ss" }
+   */
+  sendImageReminders: (ids: number[], reminderAt: string) =>
+    post("/admin/events/send-reminders", { event_users: ids, reminder_at: reminderAt }),
   /** POST /admin/delete_selected_event_users (users[i][id]) */
   deleteUsers: (ids: Array<string | number>) => {
     const fd = new FormData();

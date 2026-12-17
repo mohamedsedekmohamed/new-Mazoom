@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Bell,
+  BellRing,
   Check,
   CheckCircle2,
   Copy,
@@ -80,6 +81,9 @@ const STATUS_OPTIONS: Array<{ value: EventUserStatus; label: string; className: 
   { value: "failed", label: "فشل", className: "text-red-600" },
 ];
 
+/** <input type="datetime-local"> gives "2026-12-17T15:30" → the API wants "2026-12-17 15:30:00" */
+const toApiDateTime = (v: string) => `${v.replace("T", " ")}${v.length === 16 ? ":00" : ""}`;
+
 const YesNo: React.FC<{ value?: string | number | null }> = ({ value }) =>
   value === "yes" || value === 1 || value === "1" ? (
     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -99,7 +103,8 @@ type Dialog =
   | { kind: "customMessage"; mode: SendingMode }
   | { kind: "customMedia" }
   | { kind: "delete" }
-  | { kind: "status"; row: SendEventUser };
+  | { kind: "status"; row: SendEventUser }
+  | { kind: "imageReminder"; ids: number[]; name?: string };
 
 /**
  * Events "الدعوات" tab — port of legacy EventKuwait/Info/Events/KwSend.jsx.
@@ -126,6 +131,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   const [file, setFile] = useState<File | null>(null);
   const [params, setParams] = useState<string[]>(["", "", "", "", ""]);
   const [editForm, setEditForm] = useState({ name: "", mobile: "", users_count: "" });
+  const [reminderAt, setReminderAt] = useState("");
 
   const filters = { page, search: debounced, status, qrSent };
   const listQuery = useQuery({
@@ -147,6 +153,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
     setFile(null);
     setMediaType("image");
     setParams(["", "", "", "", ""]);
+    setReminderAt("");
   };
 
   const run = useMutation({
@@ -259,6 +266,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
             onClick: () => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, [row.id]) }),
           },
           { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
+          { label: "التذكير بالصورة", icon: <BellRing className="w-4 h-4" />, onClick: () => setDialog({ kind: "imageReminder", ids: [row.id], name: row.name }) },
         ],
       },
       {
@@ -585,6 +593,31 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                   {o.label}
                 </Button>
               ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={dialog?.kind === "imageReminder"}
+        onClose={close}
+        title={dialog?.kind === "imageReminder" ? `التذكير بالصورة${dialog.name ? ` — ${dialog.name}` : ""}` : ""}
+        maxWidthClass="max-w-sm"
+      >
+        {dialog?.kind === "imageReminder" && (
+          <div className="space-y-4">
+            <Input label="موعد التذكير" type="datetime-local" dir="ltr" value={reminderAt} onChange={(e) => setReminderAt(e.target.value)} />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={close}>إلغاء</Button>
+              <Button
+                isLoading={run.isPending}
+                onClick={() => {
+                  if (!reminderAt) { toast.error("اختر موعد التذكير"); return; }
+                  exec(() => sendEventsService.sendImageReminders(dialog.ids, toApiDateTime(reminderAt)));
+                }}
+              >
+                تأكيد
+              </Button>
             </div>
           </div>
         )}
