@@ -75,15 +75,10 @@ export interface TranslationDictionary {
     loggingIn: string;
     logoutButton: string;
     backToHome: string;
-    forgotPassword: string;
     registerLink: string;
-    loginLink: string;
     registerTitle: string;
     registerSubtitle: string;
     registerButton: string;
-    forgotTitle: string;
-    forgotSubtitle: string;
-    sendResetButton: string;
     unauthorizedTitle: string;
     unauthorizedDesc: string;
     backToDashboard: string;
@@ -552,15 +547,10 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       loggingIn: "جاري تسجيل الدخول...",
       logoutButton: "تسجيل الخروج",
       backToHome: "العودة للرئيسية",
-      forgotPassword: "نسيت كلمة المرور؟",
       registerLink: "إنشاء حساب جديد",
-      loginLink: "العودة لتسجيل الدخول",
       registerTitle: "إنشاء حساب جديد",
       registerSubtitle: "أنشئ حسابك للبدء في إدارة الدعوات الإلكترونية",
       registerButton: "إنشاء الحساب",
-      forgotTitle: "استعادة كلمة المرور",
-      forgotSubtitle: "أدخل بريدك الإلكتروني وسنرسل لك تعليمات الاستعادة",
-      sendResetButton: "إرسال رابط الاستعادة",
       unauthorizedTitle: "غير مصرح بالوصول",
       unauthorizedDesc: "ليس لديك الصلاحية اللازمة لعرض هذه الصفحة.",
       backToDashboard: "العودة للوحة التحكم",
@@ -600,7 +590,7 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       packages: "الباقات",
       pricing: "خطط الأسعار",
       reservations: "الحجوزات",
-      allEvents: "جميع المناسبات",
+      allEvents: "مناسباتي",
       kuwaitEvents: "مناسبات الكويت",
       saudiEvents: "مناسبات السعودية",
       privateInvitations: "الدعوات الخاصة",
@@ -1027,15 +1017,10 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       loggingIn: "Signing in...",
       logoutButton: "Sign Out",
       backToHome: "Back to Home",
-      forgotPassword: "Forgot password?",
       registerLink: "Create new account",
-      loginLink: "Back to sign in",
       registerTitle: "Create Account",
       registerSubtitle: "Register to start managing digital invitations",
       registerButton: "Create Account",
-      forgotTitle: "Reset Password",
-      forgotSubtitle: "Enter your email to receive password reset instructions",
-      sendResetButton: "Send Reset Link",
       unauthorizedTitle: "Access Denied",
       unauthorizedDesc: "You do not have permission to view this page.",
       backToDashboard: "Back to Dashboard",
@@ -1075,7 +1060,7 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       packages: "Packages",
       pricing: "Pricing Plans",
       reservations: "Reservations",
-      allEvents: "All Events",
+      allEvents: "My Events",
       kuwaitEvents: "Kuwait Events",
       saudiEvents: "Saudi Events",
       privateInvitations: "Private Invitations",

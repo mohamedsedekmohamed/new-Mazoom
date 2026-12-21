@@ -99,7 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearAuthSession();
     notifyAuth();
     setLoginError(null);
-    router.replace("/login");
+    router.replace("/auth/login");
   }, [router]);
 
   useEffect(() => {
@@ -107,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearAuthSession();
       notifyAuth();
       toast.error("انتهت جلستك، يرجى تسجيل الدخول مرة أخرى");
-      router.replace("/login");
+      router.replace("/auth/login");
     };
 
     window.addEventListener("auth:logout", handleForcedLogout);

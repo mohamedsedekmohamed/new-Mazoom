@@ -1,6 +1,5 @@
 import { api } from "@/lib/axios";
 import type {
-  ForgotPasswordPayload,
   LoginPayload,
   LoginResponse,
   UserRole,
@@ -29,11 +28,5 @@ export const authService = {
       role: data.role,
       user: data.user,
     };
-  },
-
-  /** POST /api/forgot-password (if enabled on backend) */
-  forgotPassword: async (payload: ForgotPasswordPayload): Promise<{ message: string }> => {
-    const { data } = await api.post<{ message: string }>("/api/forgot-password", payload);
-    return data;
   },
 };

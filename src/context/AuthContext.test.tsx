@@ -61,7 +61,7 @@ describe("session end clears the previous user's data", () => {
     expect(localStorage.getItem("token")).toBeNull();
     expect(client.getQueryData(["wallet-charges"])).toBeUndefined();
     expect(disconnectEcho).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith("/login");
+    expect(replace).toHaveBeenCalledWith("/auth/login");
   });
 
   it("logout in another tab does the same", () => {

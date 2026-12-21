@@ -140,7 +140,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs pt-1">
+          <div className="flex items-center text-xs pt-1">
             <label className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
@@ -150,13 +150,6 @@ export default function LoginPage() {
               />
               <span>{t.auth.rememberMe}</span>
             </label>
-
-            <Link
-              href="/forgot-password"
-              className="text-primary font-semibold hover:underline"
-            >
-              {t.auth.forgotPassword}
-            </Link>
           </div>
 
           <Button

@@ -13,8 +13,17 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+/** Pages that moved: old links and bookmarks keep working (307, not cached, so the paths can change again) */
+const movedPages = [
+  { source: "/login", destination: "/auth/login" },
+  { source: "/unauthorized", destination: "/auth/unauthorized" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return movedPages.map((page) => ({ ...page, permanent: false }));
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

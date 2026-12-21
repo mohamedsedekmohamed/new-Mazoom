@@ -22,8 +22,8 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   {
     id: "all-events",
     href: "/dashboard/all-event",
-    label: { ar: "جميع المناسبات", en: "All Events" },
-    keywords: ["مناسبات", "دعوات", "events", "all"],
+    label: { ar: "مناسباتي", en: "My Events" },
+    keywords: ["مناسبات", "جميع المناسبات", "دعوات", "events", "all"],
     roles: ["admin", "employee", "scan_employee"],
     group: "events",
   },

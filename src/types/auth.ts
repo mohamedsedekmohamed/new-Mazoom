@@ -30,10 +30,6 @@ export interface RegisterPayload {
   password_confirmation: string;
 }
 
-export interface ForgotPasswordPayload {
-  email: string;
-}
-
 export interface AuthSession {
   token: string | null;
   role: UserRole | null;

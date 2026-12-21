@@ -18,7 +18,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) 
   useEffect(() => {
     if (!isHydrated || !isAuthenticated) return;
     if (role && !allowedRoles.includes(role)) {
-      router.replace("/unauthorized");
+      router.replace("/auth/unauthorized");
     }
   }, [isHydrated, isAuthenticated, role, allowedRoles, router]);
 

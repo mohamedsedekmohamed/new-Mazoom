@@ -26,11 +26,11 @@ const DashboardShell: React.FC<DashboardLayoutProps> = ({ children, allowedRoles
   useEffect(() => {
     if (!isHydrated) return;
     if (!isAuthenticated) {
-      router.replace("/login");
+      router.replace("/auth/login");
       return;
     }
     if (allowedRoles && !hasRole(allowedRoles)) {
-      router.replace("/unauthorized");
+      router.replace("/auth/unauthorized");
     }
   }, [isHydrated, isAuthenticated, allowedRoles, hasRole, router]);
 

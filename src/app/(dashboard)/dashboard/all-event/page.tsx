@@ -6,7 +6,7 @@ export default function AllEventsPage() {
   return (
     <EventListView
       scope="all"
-      title="جميع المناسبات"
+      title="مناسباتي"
       basePath="/dashboard/all-event"
     />
   );
