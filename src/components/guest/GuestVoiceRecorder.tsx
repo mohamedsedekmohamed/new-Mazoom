@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Mic, Send, Square, Trash2 } from "lucide-react";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
+import { ENV } from "@/constants/env";
+import { GUEST_PAGE_KEYS, guestPagesService } from "@/services/guestPages.service";
 import { mediaService } from "@/services/media.service";
 import { parseApiError } from "@/utils/apiError";
 import { audioFileExtension } from "@/utils/audio";
+import { resolveMediaUrl } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 
 interface GuestVoiceRecorderProps {
@@ -30,6 +34,15 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
   const chunksRef = useRef<BlobPart[]>([]);
 
   const audioPreviewUrl = useObjectUrl(audioBlob);
+  const queryClient = useQueryClient();
+
+  // The guest's sent greetings: GET /api/user/chat/voice_msgs/{event_user_id} (events only; private invitations have no such endpoint)
+  const voicesQuery = useQuery({
+    queryKey: GUEST_PAGE_KEYS.voices(eventUserId),
+    queryFn: () => guestPagesService.getVoiceMessages(eventUserId),
+    enabled: !isCustom && eventUserId > 0,
+  });
+  const sentVoices = voicesQuery.data ?? [];
 
   useEffect(() => {
     return () => {
@@ -90,6 +103,7 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
       await mediaService.uploadVoiceGreeting(fd, isCustom);
       toast.success("تم إرسال التهنئة الصوتية بنجاح");
       setAudioBlob(null);
+      if (!isCustom) void queryClient.invalidateQueries({ queryKey: GUEST_PAGE_KEYS.voices(eventUserId) });
       onUploaded?.();
     } catch (error) {
       toast.error(parseApiError(error, "فشل إرسال التهنئة الصوتية").message);
@@ -97,6 +111,17 @@ export const GuestVoiceRecorder: React.FC<GuestVoiceRecorderProps> = ({
       setUploading(false);
     }
   };
+
+  if (sentVoices.length > 0) {
+    return (
+      <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+        <p className="text-sm font-bold text-[#162d2c]">التهنئة الصوتية المرسلة 🎤</p>
+        {sentVoices.map((v) => (
+          <audio key={v.id} controls preload="metadata" src={resolveMediaUrl(v.voice, ENV.API_BASE_URL)} className="h-9 w-full" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
