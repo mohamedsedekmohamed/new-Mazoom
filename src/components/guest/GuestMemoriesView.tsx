@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Aperture, ArrowRight, Calendar, Camera, Clock, Copy, ExternalLink, ImagePlus, MapPin, Upload, X } from "lucide-react";
@@ -31,6 +32,7 @@ interface GuestMemoriesViewProps {
 const MAX_IMAGE_MB = 15;
 
 export const GuestMemoriesView: React.FC<GuestMemoriesViewProps> = ({ eventCode, isCustom = false }) => {
+  const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -85,17 +87,23 @@ export const GuestMemoriesView: React.FC<GuestMemoriesViewProps> = ({ eventCode,
   if (isError) return <ErrorFallback error={error} onRetry={() => void refetch()} />;
 
   const cover = eventImageUrl(event);
-  // A QR uu_id has no invitation page to go back to
-  const backHref = isQrUuid(eventCode) ? null : isCustom ? `/event-login-custom/${eventCode}` : `/event-login/${eventCode}`;
+  // Event memories opened with the guest code link back to the invitation. Private invitations open them with the
+  // uu_id from their invitation page, so they go back to it; a QR scan (event uu_id) has no page to go back to.
+  const backHref = !isCustom && !isQrUuid(eventCode) ? `/event-login/${eventCode}` : null;
+  const canGoBack = isCustom;
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] py-8 px-4" dir="rtl">
       <div className="max-w-5xl mx-auto space-y-6">
-        {backHref && (
+        {backHref ? (
           <Link href={backHref} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 bg-white px-4 py-2 rounded-xl border border-gray-100">
             <ArrowRight className="w-4 h-4" /> رجوع للدعوة
           </Link>
-        )}
+        ) : canGoBack ? (
+          <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 bg-white px-4 py-2 rounded-xl border border-gray-100 cursor-pointer">
+            <ArrowRight className="w-4 h-4" /> رجوع للدعوة
+          </button>
+        ) : null}
 
         <section className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 text-center">
           <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-100 mx-auto mb-3 flex items-center justify-center">

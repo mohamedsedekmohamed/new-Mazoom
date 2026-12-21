@@ -6,23 +6,34 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
+  BadgeCheck,
   Calendar,
   Camera,
   CheckCircle2,
   Download,
   MapPin,
   MessageCircle,
+  MessageSquareQuote,
   Send,
+  User,
   XCircle,
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
 import { parseApiError } from "@/utils/apiError";
-import { resolveMediaUrl } from "@/utils/helpers";
+import { cn, resolveMediaUrl } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { GuestVoiceRecorder } from "@/components/guest/GuestVoiceRecorder";
+
+/** event_user.status → label, as on the old invitation page */
+const STATUS: Record<string, { label: string; classes: string }> = {
+  hold: { label: "انتظار القبول", classes: "bg-amber-50 text-amber-700 border-amber-200" },
+  attend: { label: "تم تأكيد الحضور", classes: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  "not-attend": { label: "اعتذار", classes: "bg-rose-50 text-rose-700 border-rose-200" },
+};
+const UNKNOWN_STATUS = { label: "غير محدد", classes: "bg-gray-50 text-gray-700 border-gray-200" };
 
 interface GuestPortalViewProps {
   userCode: string;
@@ -37,7 +48,8 @@ export const GuestPortalView: React.FC<GuestPortalViewProps> = ({
   const mediaTypeParam = searchParams.get("type");
 
   const [envelopeOpen, setEnvelopeOpen] = useState(false);
-  const [selectedCount, setSelectedCount] = useState<string>("1");
+  const [selectedCount, setSelectedCount] = useState<string>("");
+  const [showRefuseInput, setShowRefuseInput] = useState(false);
   const [refuseMsg, setRefuseMsg] = useState("");
   const [congratsMsg, setCongratsMsg] = useState("");
   const [rsvpSubmitting, setRsvpSubmitting] = useState(false);
@@ -71,25 +83,30 @@ export const GuestPortalView: React.FC<GuestPortalViewProps> = ({
   const eventUser = data.event_user;
   const eventDetails = eventUser.event;
   const qrRow = data.qr_row;
-  const maxAllowed = Math.max(1, Number(eventUser.users_count) || 1);
+  // Same rules as the old page: users_count seats are allowed, accept_count of them are confirmed
+  const maxAllowed = Number.parseInt(String(eventUser.users_count ?? ""), 10) || 0;
+  const confirmedCount = Number.parseInt(String(eventUser.accept_count ?? ""), 10) || 0;
+  const remainingSeats = Math.max(0, maxAllowed - confirmedCount);
+  const hasAccepted = Boolean(data.accept_event);
+  const status = STATUS[eventUser.status ?? ""] ?? UNKNOWN_STATUS;
+  const congratulation = data.yes_receive_congratulation?.message;
+  const congratulationReply = data.yes_receive_congratulation?.reply?.[0]?.message;
+  const apology = data.apologize_messages;
+  const apologyMessage = apology?.message;
+  const apologyReply = apology?.reply?.[0]?.message;
+  const seatNumber = eventUser.suit_num ?? eventUser.chair_number;
 
-  const handleRsvp = async (action: "accept_event" | "refuse_event") => {
+  const submit = async (
+    payload: { action: "accept_event" | "refuse_event" | "yes_receive_congratulation"; users_count: number | string; msg?: string },
+    okText: string,
+    after: () => void
+  ) => {
     if (rsvpSubmitting) return;
     setRsvpSubmitting(true);
     try {
-      await guestsService.submitGuestRsvp({
-        event_user_id: eventUser.id,
-        code: eventUser.code,
-        action,
-        users_count: action === "accept_event" ? selectedCount : 0,
-        msg:
-          action === "accept_event"
-            ? "تم قبول الدعوة"
-            : refuseMsg.trim() || undefined,
-      });
-      toast.success(
-        action === "accept_event" ? "تم تأكيد حضورك بنجاح!" : "تم إرسال اعتذارك بنجاح."
-      );
+      await guestsService.submitGuestRsvp({ event_user_id: eventUser.id, code: eventUser.code, ...payload });
+      toast.success(okText);
+      after();
       void refetch();
     } catch (err) {
       toast.error(parseApiError(err).message);
@@ -98,34 +115,42 @@ export const GuestPortalView: React.FC<GuestPortalViewProps> = ({
     }
   };
 
-  const handleSendCongrats = async () => {
-    if (!congratsMsg.trim() || rsvpSubmitting) {
+  const handleAccept = () => {
+    if (!selectedCount) {
+      toast.error("يرجى تحديد عدد الأشخاص");
+      return;
+    }
+    void submit({ action: "accept_event", users_count: selectedCount, msg: "تم قبول الدعوة" }, "تم حفظ حالة الحضور بنجاح!", () => setSelectedCount(""));
+  };
+
+  const handleRefuse = () => {
+    void submit(
+      { action: "refuse_event", users_count: 0, msg: refuseMsg.trim() || undefined },
+      "تم إرسال اعتذارك بنجاح.",
+      () => {
+        setRefuseMsg("");
+        setShowRefuseInput(false);
+      }
+    );
+  };
+
+  const handleSendCongrats = () => {
+    if (!congratsMsg.trim()) {
       toast.error("يرجى كتابة رسالة التهنئة أولاً");
       return;
     }
-    setRsvpSubmitting(true);
-    try {
-      await guestsService.submitGuestRsvp({
-        event_user_id: eventUser.id,
-        code: eventUser.code,
-        action: "yes_receive_congratulation",
-        users_count: selectedCount,
-        msg: congratsMsg.trim(),
-      });
-      toast.success("تم إرسال التهنئة بنجاح!");
-      setCongratsMsg("");
-      void refetch();
-    } catch (err) {
-      toast.error(parseApiError(err).message);
-    } finally {
-      setRsvpSubmitting(false);
-    }
+    // Send the seats already confirmed, so a congratulation can never change the confirmed count
+    void submit(
+      { action: "yes_receive_congratulation", users_count: confirmedCount, msg: congratsMsg.trim() },
+      "تم إرسال التهنئة بنجاح!",
+      () => setCongratsMsg("")
+    );
   };
 
   const invitationImageUrl = resolveMediaUrl(eventDetails?.file, ENV.API_BASE_URL);
   const invitationVideoUrl = resolveMediaUrl(eventDetails?.video, ENV.API_BASE_URL);
   const invitationPdfUrl = resolveMediaUrl(eventDetails?.pdf, ENV.API_BASE_URL);
-  const qrUrl = resolveMediaUrl(qrRow?.qr, ENV.API_BASE_URL);
+  const qrUrl = resolveMediaUrl(qrRow?.qr_link || qrRow?.qr, ENV.API_BASE_URL);
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] py-10 px-4" dir="rtl">
@@ -195,11 +220,10 @@ export const GuestPortalView: React.FC<GuestPortalViewProps> = ({
                   />
                   <div>
                     <p className="font-bold text-gray-800">بطاقة الدخول الإلكترونية (QR)</p>
-                    {eventUser.chair_number && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        رقم الطاولة / المقعد: {eventUser.chair_number}
-                      </p>
-                    )}
+                    {seatNumber ? (
+                      <p className="text-xs text-gray-500 mt-1">رقم الطاولة / المقعد: {seatNumber}</p>
+                    ) : null}
+                    <p className="text-[11px] text-gray-400 mt-1">يمكنك الدخول برقم هاتفك المسجل إذا فقدت الرمز.</p>
                   </div>
                 </div>
                 <a
@@ -227,96 +251,195 @@ export const GuestPortalView: React.FC<GuestPortalViewProps> = ({
               </a>
             )}
 
-            {/* RSVP Controls */}
-            <div className="space-y-4 border-t border-gray-100 pt-5">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="text-sm font-bold text-gray-700">عدد الحضور:</label>
-                <select
-                  value={selectedCount}
-                  onChange={(e) => setSelectedCount(e.target.value)}
-                  className="px-4 py-2 rounded-xl border border-gray-200 text-sm bg-white"
-                >
-                  {Array.from({ length: maxAllowed }, (_, idx) => idx + 1).map((num) => (
-                    <option key={num} value={num}>
-                      {num}
-                    </option>
-                  ))}
-                </select>
+            {/* Guest card: status and seats (old page §3) */}
+            <div className="space-y-3 border-t border-gray-100 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-2 font-bold text-gray-800">
+                  <User className="w-4 h-4 text-[#52716b]" /> {eventUser.name || "الضيف"}
+                </p>
+                <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border", status.classes)}>
+                  <BadgeCheck className="w-3.5 h-3.5" /> {status.label}
+                </span>
               </div>
-
-              <input
-                type="text"
-                value={refuseMsg}
-                onChange={(e) => setRefuseMsg(e.target.value)}
-                placeholder="سبب الاعتذار (اختياري عند الاعتذار)..."
-                className="w-full p-3 rounded-xl border border-gray-200 text-sm"
-              />
-
               <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={rsvpSubmitting}
-                  onClick={() => handleRsvp("accept_event")}
-                  className="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  تأكيد الحضور
-                </button>
-                <button
-                  type="button"
-                  disabled={rsvpSubmitting}
-                  onClick={() => handleRsvp("refuse_event")}
-                  className="py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                >
-                  <XCircle className="w-4 h-4" />
-                  الاعتذار عن الحضور
-                </button>
+                <div className="rounded-xl bg-gray-50 p-3 text-center">
+                  <p className="text-xs text-gray-500">العدد المسموح به</p>
+                  <p className="text-lg font-black text-gray-800">{maxAllowed}</p>
+                </div>
+                <div className="rounded-xl bg-gray-50 p-3 text-center">
+                  <p className="text-xs text-gray-500">المقاعد المؤكدة</p>
+                  <p className="text-lg font-black text-emerald-700">{confirmedCount}</p>
+                </div>
               </div>
+            </div>
 
-              {/* Congratulation Text */}
-              <div className="flex gap-2 pt-2">
-                <input
-                  type="text"
-                  value={congratsMsg}
-                  onChange={(e) => setCongratsMsg(e.target.value)}
-                  placeholder="أرسل رسالة تهنئة مكتوبة..."
-                  className="flex-1 p-3 rounded-xl border border-gray-200 text-sm"
+            {/* Confirm or apologise (old page §5) */}
+            <div className="space-y-3">
+              {maxAllowed > 0 && remainingSeats > 0 && (
+                <div className="space-y-2">
+                  <label htmlFor="users_count" className="block text-sm font-bold text-gray-700">
+                    تأكيد عدد الحضور الفعلي:
+                  </label>
+                  <select
+                    id="users_count"
+                    value={selectedCount}
+                    onChange={(e) => setSelectedCount(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    <option value="" disabled>
+                      اختر عدد الأشخاص...
+                    </option>
+                    {Array.from({ length: remainingSeats }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? "شخص" : "أشخاص"}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={rsvpSubmitting}
+                    onClick={handleAccept}
+                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {confirmedCount > 0 ? "تحديث عدد الحضور" : "تأكيد الحضور الآن"}
+                  </button>
+                </div>
+              )}
+              {maxAllowed > 0 && remainingSeats === 0 && (
+                <p className="rounded-xl bg-emerald-50 p-3 text-center text-sm font-bold text-emerald-700">
+                  تم تأكيد جميع المقاعد المسموح بها ({maxAllowed})
+                </p>
+              )}
+
+              {!apology &&
+                (showRefuseInput ? (
+                  <div className="space-y-2 rounded-xl border border-rose-100 bg-rose-50/40 p-3">
+                    <textarea
+                      value={refuseMsg}
+                      onChange={(e) => setRefuseMsg(e.target.value)}
+                      rows={3}
+                      placeholder="اكتب رسالتك هنا... (اختياري)"
+                      className="w-full p-3 rounded-xl border border-gray-200 text-sm bg-white"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={rsvpSubmitting}
+                        onClick={handleRefuse}
+                        className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm disabled:opacity-60 cursor-pointer"
+                      >
+                        تأكيد الاعتذار
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowRefuseInput(false)}
+                        className="py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 font-bold text-sm cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRefuseInput(true)}
+                    className="w-full py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    اعتذار عن الحضور
+                  </button>
+                ))}
+            </div>
+
+            {/* Messages already sent and the host's replies (old page §6) */}
+            {(congratulation || apologyMessage) && (
+              <div className="space-y-3">
+                {congratulation && (
+                  <div className="rounded-xl bg-gray-50 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-gray-500 mb-1">
+                      <MessageSquareQuote className="w-3.5 h-3.5" /> رسالة التهنئة المرسلة:
+                    </p>
+                    <p className="text-sm text-gray-800">«{congratulation}»</p>
+                  </div>
+                )}
+                {congratulation && congratulationReply && (
+                  <div className="rounded-xl bg-emerald-50 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 mb-1">
+                      <User className="w-3.5 h-3.5" /> رد صاحب الدعوة:
+                    </p>
+                    <p className="text-sm text-emerald-950">«{congratulationReply}»</p>
+                  </div>
+                )}
+                {apologyMessage && (
+                  <div className="rounded-xl bg-gray-50 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-gray-500 mb-1">
+                      <MessageSquareQuote className="w-3.5 h-3.5" /> رسالة الاعتذار المرسلة:
+                    </p>
+                    <p className="text-sm text-gray-800">«{apologyMessage}»</p>
+                  </div>
+                )}
+                {apologyMessage && apologyReply && (
+                  <div className="rounded-xl bg-amber-50 p-4">
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-amber-700 mb-1">
+                      <User className="w-3.5 h-3.5" /> رد صاحب الدعوة على الاعتذار:
+                    </p>
+                    <p className="text-sm text-amber-950">«{apologyReply}»</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* After accepting: congratulation (once), voice greeting, memories and chat (old page §1, §7, §8) */}
+            {hasAccepted && (
+              <>
+                {!congratulation && (
+                  <div className="space-y-2">
+                    <label className="block text-sm font-bold text-gray-700">إرسال تهنئة أو أمنية خاصة لصاحب المناسبة:</label>
+                    <textarea
+                      value={congratsMsg}
+                      onChange={(e) => setCongratsMsg(e.target.value)}
+                      rows={3}
+                      placeholder="اكتب تهنئتك هنا..."
+                      className="w-full p-3 rounded-xl border border-gray-200 text-sm"
+                    />
+                    <Button
+                      type="button"
+                      isLoading={rsvpSubmitting}
+                      onClick={handleSendCongrats}
+                      className="w-full bg-[#52716b] hover:bg-[#3f5752]"
+                      leftIcon={<Send className="w-4 h-4" />}
+                    >
+                      إرسال التهنئة
+                    </Button>
+                  </div>
+                )}
+
+                <GuestVoiceRecorder
+                  eventUserId={eventUser.id}
+                  senderName={eventUser.name || ""}
+                  isCustom={isCustom}
+                  onUploaded={() => void refetch()}
                 />
-                <Button
-                  type="button"
-                  isLoading={rsvpSubmitting}
-                  onClick={handleSendCongrats}
-                  className="bg-[#52716b] hover:bg-[#3f5752]"
-                  leftIcon={<Send className="w-4 h-4" />}
-                >
-                  إرسال تهنئة
-                </Button>
-              </div>
-            </div>
 
-            <GuestVoiceRecorder
-              eventUserId={eventUser.id}
-              senderName={eventUser.name || ""}
-              isCustom={isCustom}
-              onUploaded={() => void refetch()}
-            />
-
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <Link
-                href={isCustom ? `/custom-memories/${userCode}` : `/memories/${userCode}`}
-                className="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm flex items-center justify-center gap-2"
-              >
-                <Camera className="w-4 h-4 text-[#52716b]" />
-                ذكريات الحفل
-              </Link>
-              <Link
-                href={isCustom ? `/custom-chat/${userCode}` : `/chat/${userCode}`}
-                className="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm flex items-center justify-center gap-2"
-              >
-                <MessageCircle className="w-4 h-4 text-[#52716b]" />
-                محادثة الحفل
-              </Link>
-            </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <Link
+                    href={isCustom ? `/custom-memories/${userCode}` : `/memories/${userCode}`}
+                    className="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm flex items-center justify-center gap-2"
+                  >
+                    <Camera className="w-4 h-4 text-[#52716b]" />
+                    ذكريات الحفل
+                  </Link>
+                  <Link
+                    href={isCustom ? `/custom-chat/${userCode}` : `/chat/${userCode}`}
+                    className="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm flex items-center justify-center gap-2"
+                  >
+                    <MessageCircle className="w-4 h-4 text-[#52716b]" />
+                    محادثة الحفل
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

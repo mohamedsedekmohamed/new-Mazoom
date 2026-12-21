@@ -279,14 +279,20 @@ export interface GuestPortalResponse {
     name?: string;
     users_count?: number | string;
     accept_count?: number | string;
+    /** hold = waiting, attend = confirmed, not-attend = apologised */
     status?: string;
+    /** Table/seat number (the old page read suit_num) */
+    suit_num?: string | number | null;
     chair_number?: string | null;
     event?: GuestPortalEventDetails;
   };
   qr_row?: {
     uu_id?: string;
+    /** The old page read the QR image from qr_link */
+    qr_link?: string | null;
     qr?: string | null;
   };
+  /** Present once the guest has accepted */
   accept_event?: unknown;
   apologize_messages?: {
     message?: string;

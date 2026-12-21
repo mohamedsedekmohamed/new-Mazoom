@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Aperture, ArrowRight, Calendar, Clock, ImagePlus, MapPin, MessageCircle, Send, X } from "lucide-react";
@@ -32,6 +33,7 @@ interface GuestChatViewProps {
 const IMAGE_TYPES = ["image/"];
 
 export const GuestChatView: React.FC<GuestChatViewProps> = ({ eventCode, isCustom = false }) => {
+  const router = useRouter();
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const { file, previewUrl, selectFile, clearFile } = useFileUpload({ maxSizeMB: 10, acceptedMimePrefixes: IMAGE_TYPES });
@@ -101,15 +103,22 @@ export const GuestChatView: React.FC<GuestChatViewProps> = ({ eventCode, isCusto
   if (isError) return <ErrorFallback error={error} onRetry={() => void refetch()} />;
 
   const cover = eventImageUrl(event);
-  const backHref = isCustom ? `/event-login-custom/${eventCode}` : `/event-login/${eventCode}`;
+  // Private invitations open the chat with the guest id (not the invitation code), so go back to where they came from
+  const backHref = isCustom ? null : `/event-login/${eventCode}`;
 
   return (
     <div className="min-h-screen bg-[#f6f8f7] flex flex-col" dir="rtl">
       <header className="sticky top-0 z-10 bg-white border-b border-gray-100 shadow-sm">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link href={backHref} aria-label="رجوع للدعوة" className="p-2 -mr-2 rounded-full text-gray-500 hover:bg-gray-100">
-            <ArrowRight className="w-5 h-5" />
-          </Link>
+          {backHref ? (
+            <Link href={backHref} aria-label="رجوع للدعوة" className="p-2 -mr-2 rounded-full text-gray-500 hover:bg-gray-100">
+              <ArrowRight className="w-5 h-5" />
+            </Link>
+          ) : (
+            <button type="button" onClick={() => router.back()} aria-label="رجوع" className="p-2 -mr-2 rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer">
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          )}
           <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center shrink-0">
             {cover ? <img src={cover} alt="" className="w-full h-full object-cover" /> : <Aperture className="w-5 h-5 text-gray-400" />}
           </div>

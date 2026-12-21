@@ -7,7 +7,8 @@ const listen = vi.fn();
 const channel = vi.fn(() => ({ listen }));
 const leave = vi.fn();
 vi.mock("@/lib/echo", () => ({ getEcho: () => Promise.resolve({ channel, leave }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
+const back = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back }) }));
 vi.mock("react-hot-toast", () => ({ default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 
 import toast from "react-hot-toast";
@@ -141,5 +142,38 @@ describe("/memories/[code]", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]!.url).toBe("/api/user/memories/send_memories");
     expect(keys(posts[0]!.data)).toEqual([["images[]", "File(a.jpg)"], ["images[]", "File(b.png)"], ["event_user_id", "55"]]);
+  });
+});
+
+describe("back buttons", () => {
+  it("event chat and memories link back to the invitation by code", async () => {
+    backend(CHAT);
+    renderWithQuery(<GuestChatView eventCode="a4k9x2" />);
+    expect((await screen.findByLabelText("رجوع للدعوة")).getAttribute("href")).toBe("/event-login/a4k9x2");
+    cleanup();
+    backend(MEMORIES);
+    renderWithQuery(<GuestMemoriesView eventCode="a4k9x2" />);
+    expect((await screen.findByText("رجوع للدعوة")).closest("a")!.getAttribute("href")).toBe("/event-login/a4k9x2");
+  });
+
+  it("private chat (opened with the guest id) goes back instead of linking to a wrong invitation", async () => {
+    backend(CHAT);
+    renderWithQuery(<GuestChatView eventCode="123" isCustom />);
+    const btn = await screen.findByLabelText("رجوع");
+    expect(btn.tagName).toBe("BUTTON");
+    expect(document.querySelector('a[href^="/event-login-custom/"]')).toBeNull();
+    fireEvent.click(btn);
+    expect(back).toHaveBeenCalled();
+  });
+
+  it("private memories (opened with uu_id) go back; event memories opened from a QR have no back button", async () => {
+    backend(MEMORIES);
+    renderWithQuery(<GuestMemoriesView eventCode="550e8400-e29b-41d4-a716-446655440000" isCustom />);
+    fireEvent.click(await screen.findByText("رجوع للدعوة"));
+    expect(back).toHaveBeenCalled();
+    cleanup();
+    renderWithQuery(<GuestMemoriesView eventCode="550e8400-e29b-41d4-a716-446655440000" />);
+    await screen.findByText("حفل زفاف");
+    expect(screen.queryByText("رجوع للدعوة")).toBeNull();
   });
 });
