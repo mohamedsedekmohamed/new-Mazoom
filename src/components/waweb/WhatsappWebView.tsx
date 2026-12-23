@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   AlertCircle,
+  Bell,
+  BellOff,
   Check,
   CheckCheck,
   FileText,
@@ -21,6 +23,8 @@ import {
   Smartphone,
   Square,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { ENV } from "@/constants/env";
@@ -35,6 +39,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Modal } from "@/components/ui/Modal";
 import { WaVoiceNote, formatClock } from "@/components/waweb/WaVoiceNote";
 import { canRecordVoice, useWaVoiceRecorder } from "@/components/waweb/useWaVoiceRecorder";
+import { useWaNewMessageAlerts } from "@/components/waweb/useWaNewMessageAlerts";
 
 const SESSION_KEY_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const isQrImage = (v?: string | null) => Boolean(v && v.startsWith("data:image/"));
@@ -68,7 +73,8 @@ interface IncomingCall {
 
 /**
  * WhatsApp Web (QR-linked device): start a session, scan the QR, then browse all chats and send messages.
- * Realtime via Socket.IO when NEXT_PUBLIC_WA_WEB_SOCKET_URL is set; otherwise the REST API is polled.
+ * Realtime via Socket.IO when NEXT_PUBLIC_WA_WEB_SOCKET_URL is set: while the socket is connected nothing is polled.
+ * Without it (or while it is down) the REST API is polled, in the background too so new-message alerts still arrive.
  */
 export const WhatsappWebView: React.FC = () => {
   const queryClient = useQueryClient();
@@ -97,8 +103,8 @@ export const WhatsappWebView: React.FC = () => {
     queryKey: WA_WEB_KEYS.status(selectedKey),
     queryFn: () => waWebService.getStatus(selectedKey),
     enabled: Boolean(selectedKey),
-    // poll every 2.5s until connected (doc: 2–3s); slow heartbeat afterwards
-    refetchInterval: (q) => (q.state.data?.data?.state === "connected" ? 30_000 : socketLive ? 10_000 : 2_500),
+    // The socket pushes QR and connection changes. Without it: every 2.5s until connected (doc: 2–3s), then a slow heartbeat
+    refetchInterval: (q) => (socketLive ? false : q.state.data?.data?.state === "connected" ? 30_000 : 2_500),
   });
   const state = statusQuery.data?.data?.state ?? statusQuery.data?.session?.status;
   const connected = state === "connected";
@@ -109,6 +115,7 @@ export const WhatsappWebView: React.FC = () => {
     queryFn: () => waWebService.getChats(selectedKey),
     enabled: Boolean(selectedKey) && connected,
     refetchInterval: socketLive ? false : 10_000,
+    refetchIntervalInBackground: !socketLive,
   });
 
   const messagesQuery = useQuery({
@@ -116,6 +123,7 @@ export const WhatsappWebView: React.FC = () => {
     queryFn: () => waWebService.getMessages(selectedKey, activeJid!),
     enabled: Boolean(selectedKey && activeJid && connected),
     refetchInterval: socketLive ? false : 5_000,
+    refetchIntervalInBackground: !socketLive,
   });
   const messages = useMemo(() => messagesQuery.data ?? [], [messagesQuery.data]);
 
@@ -136,6 +144,10 @@ export const WhatsappWebView: React.FC = () => {
       socket.on("connect", () => {
         setSocketLive(true);
         socket.emit("join_session", selectedKey);
+        // Catch up on anything that happened while the socket was down (first connect or a reconnect)
+        refresh(WA_WEB_KEYS.status(selectedKey));
+        refresh(WA_WEB_KEYS.chats(selectedKey));
+        refresh(["wa-web", "messages", selectedKey]);
       });
       socket.on("disconnect", () => setSocketLive(false));
       socket.on("qr", () => refresh(WA_WEB_KEYS.status(selectedKey)));
@@ -191,6 +203,15 @@ export const WhatsappWebView: React.FC = () => {
   });
 
   const activeChat = chatsQuery.data?.find((c) => c.jid === activeJid);
+
+  const alerts = useWaNewMessageAlerts({
+    sessionKey: selectedKey,
+    chats: connected ? chatsQuery.data : undefined,
+    activeJid,
+    activeTitle: activeChat?.name || activeChat?.phone || activeJid?.split("@")[0] || "",
+    activeMessages: messagesQuery.data,
+    onOpenChat: setActiveJid,
+  });
 
   const clearFile = useCallback(() => {
     setFile(null);
@@ -306,6 +327,34 @@ export const WhatsappWebView: React.FC = () => {
           <div className="flex items-center gap-2">
             {stateUi && <Badge variant={stateUi.variant}>{stateUi.label}</Badge>}
             {socketLive && <Badge variant="info">مباشر</Badge>}
+            {connected && !socketLive && (
+              <span title={ENV.WA_WEB_SOCKET_URL ? "تعذر الاتصال بسيرفر واتساب المباشر، يتم التحديث كل بضع ثوانٍ" : "رابط السيرفر المباشر (NEXT_PUBLIC_WA_WEB_SOCKET_URL) غير مضبوط، يتم التحديث كل بضع ثوانٍ"}>
+                <Badge variant="neutral">تحديث دوري</Badge>
+              </span>
+            )}
+            {connected && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={alerts.soundOn ? "كتم صوت الرسائل الجديدة" : "تشغيل صوت الرسائل الجديدة"}
+                title={alerts.soundOn ? "كتم صوت الرسائل الجديدة" : "تشغيل صوت الرسائل الجديدة"}
+                onClick={alerts.toggleSound}
+              >
+                {alerts.soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </Button>
+            )}
+            {connected && alerts.permission === "default" && (
+              <Button size="sm" variant="ghost" leftIcon={<Bell className="h-4 w-4" />} onClick={() => void alerts.requestPermission()}>
+                تفعيل إشعارات المتصفح
+              </Button>
+            )}
+            {connected && alerts.permission === "denied" && (
+              <span title="إشعارات المتصفح مقفولة لهذا الموقع. افتحها من إعدادات المتصفح (رمز القفل بجانب العنوان)">
+                <Badge variant="neutral" className="inline-flex items-center gap-1">
+                  <BellOff className="h-3.5 w-3.5" /> الإشعارات مقفولة
+                </Badge>
+              </span>
+            )}
             {selectedKey && !connected && (
               <Button size="sm" variant="ghost" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => startMutation.mutate(selectedKey)}>
                 إعادة التشغيل

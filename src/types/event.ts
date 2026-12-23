@@ -305,6 +305,58 @@ export interface GuestPortalResponse {
   event_voice?: string | null;
 }
 
+/** A reply from the event owner: the backend sends it as text, one object, or a list */
+export type QrDetailsReply = string | { message?: string | null } | Array<{ message?: string | null }> | null;
+
+export interface QrDetailsMessage {
+  type?: string | null;
+  name?: string | null;
+  mobile?: string | null;
+  message?: string | null;
+  reply?: QrDetailsReply;
+}
+
+/** GET /qr_details/:code — the guest's pass, read-only (no event_user id or code to act with) */
+export interface QrDetailsResponse {
+  event_user?: {
+    name?: string | null;
+    mobile?: string | null;
+    /** Seats allowed on this invitation */
+    users_count?: number | string | null;
+    /** Times the QR was scanned at the door */
+    scan_count?: number | string | null;
+    accept_count?: number | string | null;
+    /** Table number; 0 when not assigned */
+    suit_num?: number | string | null;
+    event?: {
+      title?: string | null;
+      file?: string | null;
+      lat?: string | number | null;
+      long?: string | number | null;
+      first_name?: string | null;
+      last_name?: string | null;
+      video?: string | null;
+      pdf?: string | null;
+      send_type?: string | null;
+    } | null;
+  } | null;
+  qr_link?: string | null;
+  accept_event?: {
+    /** accept_event / refuse_event, null before any answer */
+    action?: string | null;
+    msg?: string | null;
+    users_count?: number | string | null;
+    new_users_count?: number | string | null;
+  } | null;
+  yes_receive_congratulation?: QrDetailsMessage | null;
+  yes_reply_congratulation?: QrDetailsReply;
+  apologize_messages?: QrDetailsMessage | null;
+  check_receive_apology?: boolean;
+  /** The guest may still answer the invitation */
+  show_btns_status?: boolean;
+  event_voice?: string | { voice?: string | null; file?: string | null } | null;
+}
+
 /** GET /custom_event_login/:userCode — private invitation guest (flat object, see old Eventlogincustom.jsx) */
 export interface CustomGuestPortalResponse {
   id: number;

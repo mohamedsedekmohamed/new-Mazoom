@@ -5,6 +5,7 @@ import type {
   CustomGuestPortalResponse,
   GuestPortalResponse,
   PaginatedResponse,
+  QrDetailsResponse,
   ScanDataResponse,
   ScanQrPayload,
   ScanQrResponse,
@@ -25,6 +26,7 @@ export const GUESTS_KEYS = {
     ["guests", "visitors", String(eventId), { page, search, isCustom }] as const,
   portal: (userCode: string, isCustom = false) =>
     ["guests", "portal", { userCode, isCustom }] as const,
+  qrDetails: (code: string) => ["guests", "qr-details", code] as const,
 };
 
 export const guestsService = {
@@ -138,6 +140,12 @@ export const guestsService = {
       ? `/custom_event_login/${userCode}`
       : `/event-login/${userCode}`;
     const { data } = await api.get<GuestPortalResponse>(endpoint);
+    return data;
+  },
+
+  /** Guest pass page (/event-details/:code): GET /qr_details/:code */
+  getQrDetails: async (code: string): Promise<QrDetailsResponse> => {
+    const { data } = await api.get<QrDetailsResponse>(`/qr_details/${encodeURIComponent(code)}`);
     return data;
   },
 

@@ -61,6 +61,20 @@ export interface GuestVoiceMessage {
   voice: string;
 }
 
+/** GET /api/user/chat/voice_reply/{uu_id} — the voice reply to a guest's voice greeting */
+export interface GuestVoiceReply {
+  status?: boolean;
+  has_reply?: boolean;
+  voice?: {
+    id: number;
+    voice: string;
+    /** Who recorded the reply ("user" in the doc's sample) */
+    user_type?: string | null;
+    created_at?: string | null;
+  } | null;
+  message?: string;
+}
+
 /** The backend limits a guest to 2 images in the event chat */
 export const GUEST_CHAT_IMAGE_LIMIT = 2;
 
@@ -92,6 +106,7 @@ export const GUEST_PAGE_KEYS = {
   chat: (id: string, isCustom: boolean) => ["guest-chat", id, isCustom] as const,
   memories: (id: string, isCustom: boolean) => ["guest-memories", id, isCustom] as const,
   voices: (eventUserId: number) => ["guest-voices", eventUserId] as const,
+  voiceReply: (uuId: string) => ["guest-voice-reply", uuId] as const,
 };
 
 export const guestPagesService = {
@@ -150,5 +165,11 @@ export const guestPagesService = {
   getVoiceMessages: async (eventUserId: number): Promise<GuestVoiceMessage[]> => {
     const { data } = await api.get<{ event_voice?: { data?: GuestVoiceMessage[] } }>(`/api/user/chat/voice_msgs/${eventUserId}`);
     return data.event_voice?.data ?? [];
+  },
+
+  /** GET /api/user/chat/voice_reply/{uu_id} → { status, has_reply, voice: { id, voice, user_type, created_at } } */
+  getVoiceReply: async (uuId: string): Promise<GuestVoiceReply> => {
+    const { data } = await api.get<GuestVoiceReply>(`/api/user/chat/voice_reply/${enc(uuId)}`);
+    return data;
   },
 };
