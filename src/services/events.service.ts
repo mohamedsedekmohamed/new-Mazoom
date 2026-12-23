@@ -85,11 +85,24 @@ export interface EventListParams {
   page?: number;
   search?: string;
   countryId?: string | number;
+  /** Company employee in charge of the event → assistant_id */
+  assistantId?: string | number;
+  /** Door (scan) employee of the event → scan_assistant_id */
+  scanAssistantId?: string | number;
+}
+
+/** One person in GET /admin/events/employees_list */
+export interface EventEmployeeOption {
+  id: number;
+  name: string;
+  mobile?: string | null;
+  user_type?: string;
 }
 
 export const EVENTS_KEYS = {
   all: ["events"] as const,
   list: (params: EventListParams) => ["events", "list", params] as const,
+  employeesFilter: ["events", "employees-filter"] as const,
   detail: (id: string | number) => ["events", "detail", String(id)] as const,
   report: (id: string | number, isCustom = false) =>
     ["events", "report", String(id), { isCustom }] as const,
@@ -123,9 +136,20 @@ export const eventsService = {
     if (params.search) query.search = params.search;
     // Legacy AllDeleted.jsx never sent country_id (the country dropdown is hidden on that tab)
     if (params.countryId && params.tab !== "deleted") query.country_id = params.countryId;
+    // All five lists (deleted included) accept the employee filters
+    if (params.assistantId) query.assistant_id = params.assistantId;
+    if (params.scanAssistantId) query.scan_assistant_id = params.scanAssistantId;
 
     const { data } = await api.get<unknown>(endpoint, { params: query });
     return extractPaginated<EventItem>(data, "Items");
+  },
+
+  /** Options for the employee filters: GET /admin/events/employees_list → { employee: [...], scan_employee: [...] } */
+  getEmployeesFilterList: async (): Promise<{ employees: EventEmployeeOption[]; scanEmployees: EventEmployeeOption[] }> => {
+    const { data } = await api.get<{ employee?: EventEmployeeOption[]; scan_employee?: EventEmployeeOption[] }>(
+      "/admin/events/employees_list"
+    );
+    return { employees: data.employee ?? [], scanEmployees: data.scan_employee ?? [] };
   },
 
   /** Country options for AllEvent country dropdown matching legacy AllEvent.jsx */

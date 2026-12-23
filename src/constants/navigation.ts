@@ -190,6 +190,14 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     group: "config",
   },
   {
+    id: "point-settings",
+    href: "/dashboard/point",
+    label: { ar: "النقاط", en: "Points" },
+    keywords: ["نقاط", "مكافأة", "إنشاء حساب", "مستخدم جديد", "points", "rewards"],
+    roles: ["admin"],
+    group: "config",
+  },
+  {
     id: "redeem-points",
     href: "/dashboard/redeem-points",
     label: { ar: "استبدال النقاط", en: "Redeem Points" },

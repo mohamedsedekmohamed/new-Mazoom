@@ -20,6 +20,8 @@ import type {
   PaymentMethodItem,
   PhoneSettingItem,
   PricingItem,
+  PointSettings,
+  PointSettingsPayload,
   RedeemPointItem,
   WalletChargeItem,
   WalletChargeUpdatePayload,
@@ -35,6 +37,7 @@ import type {
 export const ADMIN_KEYS = {
   detail: (key: string, id: string | number) => ["admin", key, "detail", String(id)] as const,
   settings: ["admin", "settings"] as const,
+  pointSettings: ["admin", "point-settings"] as const,
 };
 
 function createCrudResource<TItem>(
@@ -484,6 +487,18 @@ export const adminService = {
     upsert: async (payload: { point: number; wallet: Array<{ mony: number; currency_id: number }> }): Promise<RedeemPointItem> => {
       const { data } = await api.post<{ Item: RedeemPointItem }>("/admin/redeem_points", payload);
       return data.Item;
+    },
+  },
+  pointSettings: {
+    /** GET /admin/point_settings → { Item } (no Item before the first save) */
+    get: async (): Promise<PointSettings | null> => {
+      const { data } = await api.get<{ Item?: PointSettings | null }>("/admin/point_settings");
+      return data.Item ?? null;
+    },
+    /** POST /admin/point_settings { make_account, new_user } → { success, Item } (creates or updates the one row) */
+    save: async (payload: PointSettingsPayload): Promise<PointSettings | null> => {
+      const { data } = await api.post<{ Item?: PointSettings }>("/admin/point_settings", payload);
+      return data.Item ?? null;
     },
   },
   dashboard: {

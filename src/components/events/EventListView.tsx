@@ -135,6 +135,8 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const activeTab: EventStatusTab =
     storedTab === "support" && !showSupportTab ? "upcoming" : storedTab;
   const [countryId, setCountryId] = useState<string>("");
+  const [assistantId, setAssistantId] = useState<string>("");
+  const [scanAssistantId, setScanAssistantId] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -158,6 +160,14 @@ export const EventListView: React.FC<EventListViewProps> = ({
     enabled: scope === "all",
   });
 
+  // A role the backend doesn't give this list to gets an error here, and the two filters stay hidden
+  const employeesQuery = useQuery({
+    queryKey: EVENTS_KEYS.employeesFilter,
+    queryFn: () => eventsService.getEmployeesFilterList(),
+  });
+  const employees = employeesQuery.data?.employees ?? [];
+  const scanEmployees = employeesQuery.data?.scanEmployees ?? [];
+
   const eventsQuery = useQuery({
     queryKey: EVENTS_KEYS.list({
       scope,
@@ -165,6 +175,8 @@ export const EventListView: React.FC<EventListViewProps> = ({
       page,
       search: debouncedSearch,
       countryId,
+      assistantId,
+      scanAssistantId,
     }),
     queryFn: () =>
       eventsService.getEvents({
@@ -173,8 +185,25 @@ export const EventListView: React.FC<EventListViewProps> = ({
         page,
         search: debouncedSearch,
         countryId,
+        assistantId,
+        scanAssistantId,
       }),
   });
+
+  /** A new filter shows other events: back to page 1, and drop the selection so bulk delete can't hit rows that are no longer shown */
+  const changeFilter = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    set(e.target.value);
+    setPage(1);
+    setSelectedIds([]);
+  };
+  /** Coloured while its filter is on, so an active filter is visible at a glance */
+  const filterSelectClass = (active: boolean) =>
+    cn(
+      "px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-800 border",
+      active
+        ? "border-primary text-primary font-semibold"
+        : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+    );
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => eventsService.deleteEvent(id, activeTab === "deleted"),
@@ -464,23 +493,45 @@ export const EventListView: React.FC<EventListViewProps> = ({
         onBulkDelete={allowSelection ? () => setBulkDeleteOpen(true) : undefined}
         onExportExcel={rows.length > 0 ? handleExport : undefined}
         extraActions={
-          scope === "all" && activeTab !== "deleted" && (countriesQuery.data?.length ?? 0) > 0 ? (
-            <select
-              value={countryId}
-              onChange={(e) => {
-                setCountryId(e.target.value);
-                setPage(1);
-              }}
-              className="px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-            >
-              <option value="">كل الدول</option>
-              {countriesQuery.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          ) : undefined
+          <>
+            {scope === "all" && activeTab !== "deleted" && (countriesQuery.data?.length ?? 0) > 0 && (
+              <select value={countryId} onChange={changeFilter(setCountryId)} aria-label="تصفية حسب الدولة" className={filterSelectClass(Boolean(countryId))}>
+                <option value="">كل الدول</option>
+                {countriesQuery.data?.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {/* Same icons as the row actions: UserCheck = company employee, QrCode = door employee, since a picked name alone doesn't say which list it's from */}
+            {employees.length > 0 && (
+              <span className="relative inline-flex items-center" title="موظف الشركة">
+                <UserCheck aria-hidden className="pointer-events-none absolute start-3 h-4 w-4 text-slate-400" />
+                <select value={assistantId} onChange={changeFilter(setAssistantId)} aria-label="تصفية حسب موظف الشركة" className={cn(filterSelectClass(Boolean(assistantId)), "ps-9")}>
+                  <option value="">كل موظفي الشركة</option>
+                  {employees.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            )}
+            {scanEmployees.length > 0 && (
+              <span className="relative inline-flex items-center" title="موظف دخول المناسبة">
+                <QrCode aria-hidden className="pointer-events-none absolute start-3 h-4 w-4 text-slate-400" />
+                <select value={scanAssistantId} onChange={changeFilter(setScanAssistantId)} aria-label="تصفية حسب موظف دخول المناسبة" className={cn(filterSelectClass(Boolean(scanAssistantId)), "ps-9")}>
+                  <option value="">كل موظفي الدخول</option>
+                  {scanEmployees.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            )}
+          </>
         }
       />
 

@@ -7,6 +7,7 @@ import {
   Calendar,
   CalendarCheck,
   Coins,
+  Gift,
   CreditCard,
   Globe,
   Handshake,
@@ -77,6 +78,8 @@ function renderNavIcon(id: string): React.ReactNode {
       return <Phone className={cls} />;
     case "payment-methods":
       return <CreditCard className={cls} />;
+    case "point-settings":
+      return <Gift className={cls} />;
     case "redeem-points":
       return <Coins className={cls} />;
     case "wallet-charges":

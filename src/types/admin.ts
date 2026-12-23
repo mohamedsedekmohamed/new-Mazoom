@@ -370,6 +370,20 @@ export interface RedeemPointsResponse {
   currencies: CurrencyItem[];
 }
 
+/** GET / POST /admin/point_settings — points users get automatically */
+export interface PointSettings {
+  id?: number;
+  make_account: number | string;
+  new_user: number | string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PointSettingsPayload {
+  make_account: number;
+  new_user: number;
+}
+
 /** Wallet charge request (GET /admin/wallet_charges/pending | /history) */
 export type WalletChargeStatus = "pending" | "approve" | "reject";
 
