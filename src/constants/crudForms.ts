@@ -217,29 +217,6 @@ export const PRICING_FORM_FIELDS: CrudFormField[] = [
   { name: "users_count", label: "عدد الدعوات", type: "number", required: true },
 ];
 
-export const RESERVATION_FORM_FIELDS: CrudFormField[] = [
-  { name: "event_name", label: "اسم المناسبة", type: "text", required: true },
-  { name: "event_date", label: "تاريخ المناسبة", type: "date", required: true },
-  { name: "event_address", label: "عنوان المناسبة", type: "text", required: true },
-  { name: "events_count", label: "عدد الدعوات", type: "number", required: true },
-  { name: "package_price", label: "سعر الباقة", type: "number", required: true },
-  { name: "mobile", label: "رقم الموبايل", type: "text", required: true },
-  {
-    name: "gender",
-    label: "النوع",
-    type: "select",
-    required: true,
-    options: [
-      { label: "ذكر", value: "male" },
-      { label: "أنثى", value: "female" },
-    ],
-  },
-  { name: "employees_count", label: "عدد الموظفين", type: "number", required: true },
-  { name: "employee_name", label: "اسم الموظف", type: "text", required: true },
-  { name: "office_name", label: "اسم المكتب", type: "text", required: true },
-  { name: "image", label: "صورة الحجز", type: "file", colSpan: 3 },
-];
-
 export const MOBILE_CODE_FORM_FIELDS: CrudFormField[] = [
   { name: "ar_country_name", label: "اسم الدولة بالعربية", type: "text", required: true },
   { name: "en_country_name", label: "اسم الدولة بالإنجليزية", type: "text", required: true },

@@ -1,17 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { CalendarCheck, Info, Send } from "lucide-react";
-import { adminService } from "@/services/admin.service";
-import type { ReservationItem } from "@/types";
+import { CalendarCheck, Info, Send, X } from "lucide-react";
+import { ADMIN_KEYS, adminService } from "@/services/admin.service";
+import type { ReservationFilters, ReservationItem } from "@/types";
 import { parseApiError } from "@/utils/apiError";
+import { cn } from "@/utils/helpers";
 import { GenericCrudView } from "@/components/dashboard/GenericCrudView";
+import { RoleGuard } from "@/components/dashboard/RoleGuard";
+import { ReservationReportPanel } from "@/components/reservations/ReservationReportPanel";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 
+const GENDER: Record<string, string> = { male: "ذكر", female: "أنثى" };
+// Same look as the filters on the events list; coloured while the filter is on
+const filterClass =
+  "px-3 py-2 rounded-xl text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200";
+const activeFilterClass = "border-primary text-primary font-semibold";
+const customerName = (r: ReservationItem) => r.user?.name || "-";
+const customerMobile = (r: ReservationItem) => r.user?.mobile || r.mobile || "";
+
 export default function ReservationsPage() {
+  // Filters shared by the financial report and the list (GET /admin/reservation and /admin/reservation/report)
+  const [countryId, setCountryId] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const filters = useMemo<ReservationFilters>(
+    () => ({ ...(countryId && { countryId }), ...(dateFrom && { dateFrom }), ...(dateTo && { dateTo }) }),
+    [countryId, dateFrom, dateTo]
+  );
+  const hasFilters = Boolean(countryId || dateFrom || dateTo);
+  const countriesQuery = useQuery({
+    queryKey: ADMIN_KEYS.reservationLists("", 1),
+    queryFn: () => adminService.reservations.lists(),
+  });
+
   const [sendTarget, setSendTarget] = useState<ReservationItem | null>(null);
   const [sendPhone, setSendPhone] = useState("");
   const [sendMessage, setSendMessage] = useState("تم دفع الحجز بنجاح");
@@ -54,37 +80,119 @@ export default function ReservationsPage() {
   };
 
   return (
-    <>
+    // The reservation APIs are admin only (the backend answers 403 to other roles)
+    <RoleGuard allowedRoles={["admin"]}>
       <GenericCrudView<ReservationItem>
         resourceKey="reservations"
         title="الحجوزات"
         icon={<CalendarCheck className="w-6 h-6" />}
-        allowedRoles={["admin", "employee"]}
+        allowedRoles={["admin"]}
         addHref="/dashboard/reservation/add"
         editHref={(r) => `/dashboard/reservation/edit/${r.id}`}
-        previewImageAccessor={(r) => r.image}
+        filters={filters as Record<string, string>}
+        headerExtraActions={
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="الدولة"
+              value={countryId}
+              onChange={(e) => setCountryId(e.target.value)}
+              className={cn(filterClass, countryId && activeFilterClass)}
+            >
+              <option value="">كل الدول</option>
+              {(countriesQuery.data?.countries ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              من
+              <input
+                type="date"
+                dir="ltr"
+                aria-label="تاريخ المناسبة من"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className={cn(filterClass, dateFrom && activeFilterClass)}
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              إلى
+              <input
+                type="date"
+                dir="ltr"
+                aria-label="تاريخ المناسبة إلى"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className={cn(filterClass, dateTo && activeFilterClass)}
+              />
+            </label>
+            {hasFilters && (
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<X className="w-4 h-4" />}
+                onClick={() => {
+                  setCountryId("");
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+              >
+                مسح الفلاتر
+              </Button>
+            )}
+          </div>
+        }
+        beforeTable={<ReservationReportPanel filters={filters} />}
         service={{
-          list: adminService.reservations.list,
+          list: (page, search, f) => adminService.reservations.list(page, search, f as ReservationFilters),
           destroy: adminService.reservations.destroy,
           multiDelete: adminService.reservations.multiDelete,
         }}
-        getItemLabel={(r) => r.event_name || r.employee_name || `#${r.id}`}
+        getItemLabel={(r) => r.event_name || customerName(r) || `#${r.id}`}
         getDetails={(r) => [
-          { label: "اسم المناسبة", value: r.event_name || r.name || "-" },
+          { label: "رقم الطلب", value: r.order_id ? `#${r.order_id}` : "-" },
+          { label: "العميل", value: customerName(r) },
+          { label: "الجوال", value: customerMobile(r) || "-" },
+          { label: "اسم المناسبة", value: r.event_name || "-" },
           { label: "التاريخ", value: r.event_date || "-" },
           { label: "العنوان", value: r.event_address || "-" },
+          { label: "الدولة", value: r.country_name || r.country?.name || "-" },
           { label: "عدد الدعوات", value: r.events_count ?? "-" },
-          { label: "السعر", value: r.package_price ?? "-" },
-          { label: "الجوال", value: r.mobile || "-" },
+          { label: "سعر الباقة", value: r.package_price ?? "-" },
+          { label: "سعر الموظف", value: r.employee_price ?? "-" },
           { label: "الموظف", value: r.employee_name || "-" },
+          { label: "نوع الموظف", value: (r.gender && GENDER[r.gender]) || r.gender || "-" },
           { label: "المكتب", value: r.office_name || "-" },
+          { label: "نسبة المكتب", value: r.office_rate ?? "-" },
           { label: "الحالة", value: r.status || "-" },
         ]}
         columns={[
-          { header: "الموظف", accessorKey: "employee_name" },
+          {
+            header: "المناسبة",
+            render: (r) => (
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[16rem]">{r.event_name || "-"}</p>
+                {r.event_date && <p className="text-xs text-slate-400 tabular-nums">{r.event_date}</p>}
+              </div>
+            ),
+          },
+          {
+            header: "العميل",
+            render: (r) => (
+              <div>
+                <p>{customerName(r)}</p>
+                {customerMobile(r) && <p className="text-xs text-slate-400 tabular-nums" dir="ltr">{customerMobile(r)}</p>}
+              </div>
+            ),
+          },
+          { header: "الدولة", render: (r) => r.country_name || r.country?.name || "-" },
           { header: "عدد الدعوات", accessorKey: "events_count" },
-          { header: "الجوال", accessorKey: "mobile" },
           { header: "سعر الباقة", accessorKey: "package_price" },
+          { header: "سعر الموظف", accessorKey: "employee_price" },
+          { header: "الموظف", accessorKey: "employee_name" },
           { header: "حالة الحجز", accessorKey: "status" },
         ]}
         extraRowActions={(row) => (
@@ -164,6 +272,6 @@ export default function ReservationsPage() {
           </div>
         </div>
       </Modal>
-    </>
+    </RoleGuard>
   );
 }

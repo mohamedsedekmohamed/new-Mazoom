@@ -26,7 +26,12 @@ import type {
   WalletChargeItem,
   WalletChargeUpdatePayload,
   RedeemPointsResponse,
+  ReservationFilters,
   ReservationItem,
+  ReservationOrder,
+  ReservationPayload,
+  ReservationReport,
+  ReservationUserOption,
   SubscriberItem,
   SystemSettings,
   UserCreateListsResponse,
@@ -34,10 +39,20 @@ import type {
   UseItem,
 } from "@/types";
 
+/** ReservationFilters → the query params the reservation list and report take (empty ones left out) */
+const reservationFilterParams = (f: ReservationFilters) => ({
+  ...(f.countryId ? { country_id: f.countryId } : {}),
+  ...(f.dateFrom ? { date_from: f.dateFrom } : {}),
+  ...(f.dateTo ? { date_to: f.dateTo } : {}),
+});
+
 export const ADMIN_KEYS = {
   detail: (key: string, id: string | number) => ["admin", key, "detail", String(id)] as const,
   settings: ["admin", "settings"] as const,
   pointSettings: ["admin", "point-settings"] as const,
+  reservationLists: (search: string, page: number) => ["admin", "reservation-lists", search, page] as const,
+  reservationOrders: (userId: number) => ["admin", "reservation-orders", userId] as const,
+  reservationReport: (filters: ReservationFilters) => ["admin", "reservation-report", filters] as const,
 };
 
 function createCrudResource<TItem>(
@@ -271,14 +286,55 @@ export const adminService = {
       };
     },
   },
+  /** Admin only (the backend answers 403 to other roles) */
   reservations: {
+    // destroy: DELETE /admin/reservation/{id}; multiDelete: POST /admin/reservation/multi_delete { items }
     ...createCrudResource<ReservationItem>("/admin/reservation", {
       arrayKey: "Item",
       updateMethod: "post",
       deleteStyle: "delete",
     }),
-    multiDelete: async (items: Array<string | number>): Promise<void> => {
-      await Promise.all(items.map((id) => api.delete(`/admin/reservation/${id}`)));
+    /** GET /admin/reservation?page&search&country_id&date_from&date_to → { Item: paginator } */
+    list: async (page = 1, search = "", filters: ReservationFilters = {}): Promise<PaginatedResponse<ReservationItem>> => {
+      const { data } = await api.get<Record<string, unknown>>("/admin/reservation", {
+        params: { page, ...(search ? { search } : {}), ...reservationFilterParams(filters) },
+      });
+      return extractPaginated<ReservationItem>(data, "Item");
+    },
+    /** GET /admin/reservation/{id}/edit → { Item } (same shape as show) */
+    getForEdit: async (id: string | number): Promise<ReservationItem> => {
+      const { data } = await api.get<Record<string, unknown>>(`/admin/reservation/${id}/edit`);
+      return extractEntity<ReservationItem>(data, ["Item"]);
+    },
+    /** POST /admin/reservation (JSON) → { success, Item } */
+    create: async (payload: ReservationPayload): Promise<{ success?: string; Item?: ReservationItem }> => {
+      const { data } = await api.post<{ success?: string; Item?: ReservationItem }>("/admin/reservation", payload);
+      return data;
+    },
+    /** POST /admin/reservation/{id} (JSON): the backend recomputes every field that comes from the order */
+    update: async (id: string | number, payload: ReservationPayload): Promise<{ success?: string; Item?: ReservationItem }> => {
+      const { data } = await api.post<{ success?: string; Item?: ReservationItem }>(`/admin/reservation/${id}`, payload);
+      return data;
+    },
+    /** GET /admin/reservation/lists?search&page → { countries, users: paginator of user_type = user } */
+    lists: async (
+      search = "",
+      page = 1
+    ): Promise<{ countries: Array<{ id: number; name: string }>; users: PaginatedResponse<ReservationUserOption> }> => {
+      const { data } = await api.get<{ countries?: Array<{ id: number; name: string }>; users?: unknown }>("/admin/reservation/lists", {
+        params: { page, ...(search ? { search } : {}) },
+      });
+      return { countries: data.countries ?? [], users: extractPaginated<ReservationUserOption>({ users: data.users }, "users") };
+    },
+    /** GET /admin/reservation/user-orders?user_id → { orders } */
+    userOrders: async (userId: number): Promise<ReservationOrder[]> => {
+      const { data } = await api.get<{ orders?: ReservationOrder[] }>("/admin/reservation/user-orders", { params: { user_id: userId } });
+      return data.orders ?? [];
+    },
+    /** GET /admin/reservation/report?country_id&date_from&date_to */
+    report: async (filters: ReservationFilters = {}): Promise<ReservationReport> => {
+      const { data } = await api.get<ReservationReport>("/admin/reservation/report", { params: reservationFilterParams(filters) });
+      return data ?? {};
     },
     sendToPaid: async (payload: {
       reservation_id: number;

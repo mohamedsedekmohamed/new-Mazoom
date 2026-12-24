@@ -96,21 +96,82 @@ export interface PricingCurrenciesResponse {
   currencies: CurrencyItem[];
 }
 
+/**
+ * GET /admin/reservation — a reservation is made from an order: the backend fills the event fields, mobile,
+ * package price, gender, employee name and country from the order and the customer's nearest event.
+ * (employees_count and image were removed by the backend.)
+ */
 export interface ReservationItem {
   id: number;
-  event_name?: string;
-  name?: string;
-  event_date?: string;
-  event_address?: string;
-  events_count?: number;
-  package_price?: number | string;
-  mobile: string;
-  gender?: string;
-  employees_count?: number;
-  employee_name?: string;
-  office_name?: string;
-  status?: string;
-  image?: string | null;
+  order_id?: number | null;
+  user_id?: number | null;
+  event_name?: string | null;
+  event_date?: string | null;
+  event_address?: string | null;
+  events_count?: number | string | null;
+  package_price?: number | string | null;
+  employee_price?: number | string | null;
+  mobile?: string | null;
+  gender?: string | null;
+  employee_name?: string | null;
+  office_name?: string | null;
+  office_rate?: number | string | null;
+  country_id?: number | null;
+  country_name?: string | null;
+  status?: string | null;
+  country?: { id: number; name: string } | null;
+  user?: { id: number; name: string; mobile?: string | null } | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/** POST /admin/reservation and POST /admin/reservation/{id} (JSON) */
+export interface ReservationPayload {
+  order_id: number;
+  employee_price: number;
+  office_name?: string | null;
+  /** required by the backend when office_name is filled */
+  office_rate?: string | null;
+}
+
+/** Filters of GET /admin/reservation and GET /admin/reservation/report */
+export interface ReservationFilters {
+  countryId?: string;
+  /** YYYY-MM-DD, on event_date */
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface ReservationUserOption {
+  id: number;
+  name: string;
+  mobile?: string | null;
+}
+
+/** GET /admin/reservation/user-orders?user_id → { orders } */
+export interface ReservationOrder {
+  id: number;
+  order_date?: string | null;
+  total?: number | string | null;
+  operation_date?: string | null;
+  type?: string | null;
+}
+
+/** GET /admin/reservation/report: the same totals for all reservations, the paid ones and the unpaid ones */
+export interface ReservationReport {
+  event_user_count?: number;
+  package_price?: number;
+  scan_employee_price?: number;
+  total_price_employee?: number;
+  final_price?: number;
+  paid_package_price?: number;
+  paid_scan_employee_price?: number;
+  paid_total_price_employee?: number;
+  paid_final_price?: number;
+  not_paid_package_price?: number;
+  not_paid_scan_employee_price?: number;
+  not_paid_total_price_employee?: number;
+  not_paid_final_price?: number;
 }
 
 export interface CurrencyItem {

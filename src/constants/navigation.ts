@@ -104,7 +104,8 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/reservation",
     label: { ar: "الحجوزات", en: "Reservations" },
     keywords: ["حجوزات", "reservations"],
-    roles: ["admin", "employee"],
+    // the reservation APIs are admin only
+    roles: ["admin"],
     group: "catalog",
   },
   {

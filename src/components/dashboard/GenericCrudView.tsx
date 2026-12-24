@@ -34,7 +34,8 @@ export interface CrudFieldConfig {
 }
 
 export interface CrudResourceService<T extends { id: number }> {
-  list: (page: number, search: string) => Promise<PaginatedResponse<T>>;
+  /** filters: the page's own filters (see the `filters` prop), passed as given */
+  list: (page: number, search: string, filters?: Record<string, string>) => Promise<PaginatedResponse<T>>;
   create?: (payload: FormData | Record<string, unknown>) => Promise<T>;
   update?: (id: number, payload: FormData | Record<string, unknown>) => Promise<T>;
   destroy?: (id: number) => Promise<void>;
@@ -59,6 +60,10 @@ interface GenericCrudViewProps<T extends { id: number }> {
   excelColumns?: ExcelColumn<T>[];
   extraRowActions?: (row: T, refetch: () => void) => React.ReactNode;
   headerExtraActions?: React.ReactNode;
+  /** Extra filters the page shows itself (e.g. country, dates): sent to service.list; a change goes back to page 1 */
+  filters?: Record<string, string>;
+  /** Shown under the header (title, search, filters) and above the table, e.g. a summary of the filtered rows */
+  beforeTable?: React.ReactNode;
 }
 
 export function GenericCrudView<T extends { id: number }>({
@@ -79,6 +84,8 @@ export function GenericCrudView<T extends { id: number }>({
   excelColumns,
   extraRowActions,
   headerExtraActions,
+  filters,
+  beforeTable,
 }: GenericCrudViewProps<T>) {
   const queryClient = useQueryClient();
   const { t } = useLocale();
@@ -96,9 +103,18 @@ export function GenericCrudView<T extends { id: number }>({
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [clientPageSize, setClientPageSize] = useState(10);
 
+  // New filters show other rows: back to page 1, and drop the selection so bulk delete can't hit rows no longer shown
+  const filtersKey = JSON.stringify(filters ?? {});
+  const [prevFiltersKey, setPrevFiltersKey] = useState(filtersKey);
+  if (filtersKey !== prevFiltersKey) {
+    setPrevFiltersKey(filtersKey);
+    setPage(1);
+    setSelectedIds([]);
+  }
+
   const listQuery = useQuery({
-    queryKey: ["crud", resourceKey, page, debouncedSearch],
-    queryFn: () => service.list(page, debouncedSearch),
+    queryKey: filters ? ["crud", resourceKey, page, debouncedSearch, filters] : ["crud", resourceKey, page, debouncedSearch],
+    queryFn: () => service.list(page, debouncedSearch, filters),
     placeholderData: (prev) => prev,
   });
 
@@ -330,6 +346,8 @@ export function GenericCrudView<T extends { id: number }>({
               : undefined
           }
         />
+
+        {beforeTable}
 
         {listQuery.isError ? (
           <ErrorFallback
