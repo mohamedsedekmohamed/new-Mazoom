@@ -490,18 +490,26 @@ export const adminService = {
     },
   },
   employeeAttendance: {
+    /**
+     * GET /admin/attendance_list → the employee's own records. `items` is a paginator ({ data: [...] }), which is
+     * what the legacy AttendanceEmployee.jsx read (data.items.data || data.data); a plain array is accepted too.
+     */
     getList: async (): Promise<AttendanceRecord[]> => {
       const { data } = await api.get<{
-        items?: AttendanceRecord[];
+        items?: AttendanceRecord[] | { data?: AttendanceRecord[] };
         data?: AttendanceRecord[];
         attendance?: AttendanceRecord[];
       }>("/admin/attendance_list");
-      return data.items ?? data.attendance ?? data.data ?? [];
+      const items = data?.items;
+      const rows = Array.isArray(items) ? items : items?.data ?? data?.data ?? data?.attendance;
+      return Array.isArray(rows) ? rows : [];
     },
+    /** POST /admin/employee_attend (multipart): image, lat, lng */
     checkIn: async (formData: FormData): Promise<{ message?: string }> => {
       const { data } = await api.post<{ message?: string }>("/admin/employee_attend", formData);
       return data;
     },
+    /** POST /admin/employee_departure (multipart): attendance_id, second_image, lat, lng */
     checkOut: async (formData: FormData): Promise<{ message?: string }> => {
       const { data } = await api.post<{ message?: string }>(
         "/admin/employee_departure",

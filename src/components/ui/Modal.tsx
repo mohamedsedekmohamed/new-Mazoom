@@ -25,6 +25,10 @@ export const Modal: React.FC<ModalProps> = ({
   const [mounted, setMounted] = useState(isOpen);
   const [prevOpen, setPrevOpen] = useState(isOpen);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Whether the dialog has been shown since it was last closed. The unmount timer only runs after a real close:
+  // a no-op setMounted(false) while already closed leaves a pending update that React later replays over the
+  // render-time setMounted(true) below, closing a freshly opened dialog a frame after it appears.
+  const wasOpenRef = useRef(isOpen);
 
   // Sync mount/visibility with isOpen during render (no setState inside the effect)
   if (isOpen !== prevOpen) {
@@ -35,11 +39,13 @@ export const Modal: React.FC<ModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      wasOpenRef.current = true;
       // tiny delay so the browser paints the initial state before animating in
       requestAnimationFrame(() => {
         requestAnimationFrame(() => setVisible(true));
       });
-    } else {
+    } else if (wasOpenRef.current) {
+      wasOpenRef.current = false;
       closeTimerRef.current = setTimeout(() => setMounted(false), 250);
     }
     return () => {

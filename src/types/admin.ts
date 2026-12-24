@@ -67,6 +67,7 @@ export interface AttendanceRecord {
   long?: string | number | null;
   image?: string | null;
   status?: string;
+  created_at?: string;
 }
 
 export interface PackageItem {
