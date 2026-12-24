@@ -17,6 +17,7 @@ export type ReportBulkAction =
   | "congratulation" // send-congratulation-messages
   | "remember" // remember-users-to-event
   | "setRememberAt" // set_remeber_at
+  | "imageReminder" // events/send-reminders (التذكير بالصورة)
   | "wedding" // event_user/sendWedingMsg
   | "failTemplate" // sendMessageFashalTemplate
   | "delete"; // delete_selected_event_users
@@ -61,7 +62,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     path: "confirmed-event-details",
     listKey: "data",
     exportPath: "excel-confirmed-event-details",
-    bulk: ["newFormat", "remember", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "delete"],
     editMobile: true,
     columns: "users",
   },
@@ -102,7 +103,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     path: "is_remember",
     listKey: "data",
     exportPath: "excel_is_remember",
-    bulk: ["newFormat", "remember", "setRememberAt", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "setRememberAt", "delete"],
     columns: "remember",
   },
   not_remeber_users: {
@@ -111,7 +112,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     listKey: "not_remember_users",
     fallbackListKeys: ["data"],
     exportPath: "excel_not_remember_users",
-    bulk: ["newFormat", "remember", "setRememberAt", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "setRememberAt", "delete"],
     columns: "remember",
   },
   "non-attendance-event-details": {
@@ -126,7 +127,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     path: "confirmed-users-web-chat",
     listKey: "data",
     exportPath: "excel-confirmed-users-web-chat",
-    bulk: ["newFormat", "remember", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "delete"],
     columns: "webChat",
   },
   faild_users: {

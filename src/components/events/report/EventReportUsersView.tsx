@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import {
   AlertTriangle,
   Bell,
+  BellRing,
   CalendarClock,
   FileSpreadsheet,
   Gift,
@@ -39,6 +40,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { FileUploadField } from "@/components/ui/FileUploadField";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { DateReminderForm, ImageReminderForm } from "@/components/events/reminders/ReminderForms";
 
 /** Guest invitation `status` values (change_status_event_users) → label + badge colour */
 const INVITE_STATUS: Record<string, { label: string; className: string }> = {
@@ -63,6 +65,7 @@ type Dialog =
   | { kind: "custom"; mode: SendingMode }
   | { kind: "remember"; mode: SendingMode }
   | { kind: "rememberAt" }
+  | { kind: "imageReminder" }
   | { kind: "delete" };
 
 const yes = (v: unknown) => v === "yes" || v === 1 || v === "1" || v === true;
@@ -92,8 +95,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const [text, setText] = useState("");
   const [mediaType, setMediaType] = useState<MediaType>("image");
   const [file, setFile] = useState<File | null>(null);
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
   const [rememberAt, setRememberAt] = useState("");
 
   const listQuery = useQuery({
@@ -118,8 +119,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
     setText("");
     setFile(null);
     setMediaType("image");
-    setDate("");
-    setTime("");
     setRememberAt("");
   };
 
@@ -348,6 +347,11 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
               تذكير
             </Button>
           )}
+          {has("imageReminder") && (
+            <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} onClick={() => open({ kind: "imageReminder" })}>
+              التذكير بالصورة
+            </Button>
+          )}
           {has("setRememberAt") && (
             <Button size="sm" variant="secondary" leftIcon={<CalendarClock className="w-4 h-4" />} onClick={() => open({ kind: "rememberAt" })}>
               موعد التذكير
@@ -447,37 +451,36 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
 
       <Modal isOpen={dialog?.kind === "remember"} onClose={close} title="رسالة تذكير" maxWidthClass="max-w-lg">
         {dialog?.kind === "remember" && (
-          <div className="space-y-4">
-            <Textarea label="نص الرسالة" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="التاريخ" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-              <Input label="الوقت" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </div>
-            <div className="flex justify-end">
-              <Button
-                isLoading={run.isPending}
-                onClick={() => {
-                  if (!needPhone()) return;
-                  exec(
-                    () =>
-                      sendEventsService.sendReminder({
-                        eventId,
-                        mode: dialog.mode,
-                        message: text,
-                        date,
-                        time,
-                        phoneSettingId,
-                        fileUrl: listQuery.data?.item?.file,
-                        ids: ids(),
-                      }),
-                    "تم إرسال التذكير بنجاح"
-                  );
-                }}
-              >
-                إرسال ({selectedIds.length})
-              </Button>
-            </div>
-          </div>
+          <DateReminderForm
+            count={selectedIds.length}
+            isPending={run.isPending}
+            onSubmit={(v) => {
+              if (!needPhone()) return;
+              exec(
+                () =>
+                  sendEventsService.sendReminder({
+                    eventId,
+                    mode: dialog.mode,
+                    ...v,
+                    phoneSettingId,
+                    fileUrl: listQuery.data?.item?.file,
+                    ids: ids(),
+                  }),
+                "تم إرسال التذكير بنجاح"
+              );
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal isOpen={dialog?.kind === "imageReminder"} onClose={close} title="التذكير بالصورة" maxWidthClass="max-w-sm">
+        {dialog?.kind === "imageReminder" && (
+          <ImageReminderForm
+            count={selectedIds.length}
+            isPending={run.isPending}
+            onCancel={close}
+            onSubmit={(at) => exec(() => sendEventsService.sendImageReminders(ids(), at), "تمت جدولة التذكير بالصورة بنجاح")}
+          />
         )}
       </Modal>
 

@@ -54,6 +54,7 @@ import { DeleteModal } from "@/components/ui/DeleteModal";
 import { FileUploadField } from "@/components/ui/FileUploadField";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { DateReminderForm, ImageReminderForm } from "@/components/events/reminders/ReminderForms";
 
 /** Guest login link used by the legacy "الرابط" action */
 const EVENT_LOGIN_URL = "https://www.mazoominvitations.com/event-login/";
@@ -83,9 +84,6 @@ const STATUS_OPTIONS: Array<{ value: EventUserStatus; label: string; className: 
   { value: "failed", label: "فشل", className: "text-red-600" },
 ];
 
-/** <input type="datetime-local"> gives "2026-12-17T15:30" → the API wants "2026-12-17 15:30:00" */
-const toApiDateTime = (v: string) => `${v.replace("T", " ")}${v.length === 16 ? ":00" : ""}`;
-
 const YesNo: React.FC<{ value?: string | number | null }> = ({ value }) =>
   value === "yes" || value === 1 || value === "1" ? (
     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -101,12 +99,14 @@ type Dialog =
   | { kind: "personal"; row: SendEventUser; mode: "congrats" | "apologize" }
   | { kind: "edit"; row: SendEventUser }
   | { kind: "pickType"; title: string; run: (type: MediaType) => Promise<unknown> }
-  | { kind: "pickMode"; action: "custom" | "congratulation" }
+  /** ids/name: a reminder opened from one row's menu; without them the selected guests are used */
+  | { kind: "pickMode"; action: "custom" | "congratulation" | "remember"; ids?: number[]; name?: string }
   | { kind: "customMessage"; mode: SendingMode }
   | { kind: "customMedia" }
   | { kind: "delete" }
   | { kind: "status"; row: SendEventUser }
-  | { kind: "imageReminder"; ids: number[]; name?: string };
+  | { kind: "imageReminder"; ids: number[]; name?: string; bulk?: boolean }
+  | { kind: "remember"; mode: SendingMode; ids: number[]; name?: string; bulk?: boolean };
 
 /**
  * Events "الدعوات" tab — port of legacy EventKuwait/Info/Events/KwSend.jsx.
@@ -132,7 +132,6 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
   const [file, setFile] = useState<File | null>(null);
   const [params, setParams] = useState<string[]>(["", "", "", "", ""]);
   const [editForm, setEditForm] = useState({ name: "", mobile: "", users_count: "" });
-  const [reminderAt, setReminderAt] = useState("");
 
   const filters = { page, search: debounced, status, qrSent };
   const listQuery = useQuery({
@@ -156,7 +155,6 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
     setFile(null);
     setMediaType("image");
     setParams(["", "", "", "", ""]);
-    setReminderAt("");
   };
 
   const run = useMutation({
@@ -269,6 +267,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
             onClick: () => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, [row.id]) }),
           },
           { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
+          { label: "تذكير", icon: <Bell className="w-4 h-4" />, onClick: () => needPhone() && setDialog({ kind: "pickMode", action: "remember", ids: [row.id], name: row.name }) },
           { label: "التذكير بالصورة", icon: <BellRing className="w-4 h-4" />, onClick: () => setDialog({ kind: "imageReminder", ids: [row.id], name: row.name }) },
         ],
       },
@@ -470,6 +469,12 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
               <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} onClick={() => needPhone() && exec(() => sendEventsService.sendWedding(ids() as number[], phoneSettingId), "✅ تم إرسال رسالة الزفاف بنجاح", true)}>
                 💒 رسالة زفاف
               </Button>
+              <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickMode", action: "remember" })}>
+                تذكير
+              </Button>
+              <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} onClick={() => setDialog({ kind: "imageReminder", ids: ids() as number[], bulk: true })}>
+                التذكير بالصورة
+              </Button>
               {!isScan && (
                 <>
                   <Button size="sm" variant="danger" leftIcon={<Trash2 className="w-4 h-4" />} onClick={() => setDialog({ kind: "delete" })}>
@@ -608,21 +613,43 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         maxWidthClass="max-w-sm"
       >
         {dialog?.kind === "imageReminder" && (
-          <div className="space-y-4">
-            <Input label="موعد التذكير" type="datetime-local" dir="ltr" value={reminderAt} onChange={(e) => setReminderAt(e.target.value)} />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close}>إلغاء</Button>
-              <Button
-                isLoading={run.isPending}
-                onClick={() => {
-                  if (!reminderAt) { toast.error("اختر موعد التذكير"); return; }
-                  exec(() => sendEventsService.sendImageReminders(dialog.ids, toApiDateTime(reminderAt)));
-                }}
-              >
-                تأكيد
-              </Button>
-            </div>
-          </div>
+          <ImageReminderForm
+            count={dialog.ids.length}
+            isPending={run.isPending}
+            onCancel={close}
+            onSubmit={(at) => exec(() => sendEventsService.sendImageReminders(dialog.ids, at), undefined, Boolean(dialog.bulk))}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={dialog?.kind === "remember"}
+        onClose={close}
+        title={dialog?.kind === "remember" ? `تذكير${dialog.name ? ` — ${dialog.name}` : ""}` : ""}
+        maxWidthClass="max-w-lg"
+      >
+        {dialog?.kind === "remember" && (
+          <DateReminderForm
+            count={dialog.ids.length}
+            isPending={run.isPending}
+            onSubmit={(v) => {
+              if (!needPhone()) return;
+              exec(
+                () =>
+                  sendEventsService.sendReminder({
+                    eventId,
+                    mode: dialog.mode,
+                    ...v,
+                    phoneSettingId,
+                    // the legacy page attached the event's own file (Item.file)
+                    fileUrl: listQuery.data?.item?.file,
+                    ids: dialog.ids,
+                  }),
+                "تم إرسال التذكير بنجاح ✅",
+                Boolean(dialog.bulk)
+              );
+            }}
+          />
         )}
       </Modal>
 
@@ -636,6 +663,10 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                 disabled={run.isPending}
                 onClick={() => {
                   if (dialog.action === "custom") { setDialog({ kind: "customMessage", mode }); return; }
+                  if (dialog.action === "remember") {
+                    setDialog({ kind: "remember", mode, ids: dialog.ids ?? (ids() as number[]), name: dialog.name, bulk: !dialog.ids });
+                    return;
+                  }
                   if (!needPhone()) return;
                   exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, ids() as number[]), "تم إرسال التهنئة بنجاح ✅", true);
                 }}
