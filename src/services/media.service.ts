@@ -51,12 +51,6 @@ export interface MetaChatMessage {
   created_at?: string;
 }
 
-/** GET /admin/whatsapp_call/permission → data.permission.status + actions */
-export interface MetaCallPermission {
-  permission?: { status?: string; expiration_time?: number };
-  actions?: Array<{ action_name: string; can_perform_action: boolean }>;
-}
-
 export const mediaService = {
   /** Voice greeting upload (Public Guest Portal) */
   uploadVoiceGreeting: async (
@@ -161,31 +155,7 @@ export const mediaService = {
     const { data } = await api.get<{ data?: MetaChatMessage[] }>("/admin/watts_chat_meta", { params });
     return data.data ?? [];
   },
-  /** Meta Calling API — phone_numer_id = new_settings row id */
-  metaCallPermission: async (phone: string, phoneNumerId: string | number): Promise<MetaCallPermission> => {
-    const { data } = await api.get<{ data?: MetaCallPermission }>("/admin/whatsapp_call/permission", {
-      params: { phone, phone_numer_id: phoneNumerId },
-    });
-    return data.data ?? {};
-  },
-  metaCallRequestPermission: async (phone: string, phoneNumerId: string | number): Promise<void> => {
-    await api.post("/admin/whatsapp_call/request_permission", {
-      phone,
-      phone_numer_id: Number(phoneNumerId),
-      template_name: "request_call_permission",
-      language: "ar",
-      components: [],
-    });
-  },
-  /** Turn on user-initiated calling for a number (customers can call the business) */
-  metaCallEnable: async (phoneNumerId: string | number): Promise<void> => {
-    await api.post("/admin/whatsapp_call/enable", {
-      phone_numer_id: Number(phoneNumerId),
-      status: "ENABLED",
-      call_icon_visibility: "DEFAULT",
-      callback_permission_status: "DISABLED",
-    });
-  },
+  // WhatsApp Calling API (/admin/whatsapp_call/*) lives in metaCall.service.ts
   sendWattsMessage: async (payload: { phone: string; phone_numer_id: string | number; message: string }): Promise<void> => {
     await api.post("/admin/send_message", payload);
   },

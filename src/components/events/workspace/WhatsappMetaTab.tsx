@@ -269,7 +269,13 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
               </div>
             </div>
             {selectedVisitor?.mobile && phoneSettingId && (
-              <MetaCallTools phone={selectedVisitor.mobile} phoneSettingId={phoneSettingId} guestName={selectedVisitor.name} />
+              <MetaCallTools
+                // a fresh panel per guest/number, so one guest's permission is never shown for another
+                key={`${selectedVisitor.mobile}|${phoneSettingId}`}
+                phone={selectedVisitor.mobile}
+                phoneSettingId={phoneSettingId}
+                guestName={selectedVisitor.name}
+              />
             )}
           </div>
 
