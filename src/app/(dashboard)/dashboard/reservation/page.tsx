@@ -12,6 +12,7 @@ import { GenericCrudView } from "@/components/dashboard/GenericCrudView";
 import { RoleGuard } from "@/components/dashboard/RoleGuard";
 import { ReservationReportPanel } from "@/components/reservations/ReservationReportPanel";
 import { Button } from "@/components/ui/Button";
+import { CopyableText } from "@/components/ui/CopyButton";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 
@@ -181,10 +182,19 @@ export default function ReservationsPage() {
           },
           {
             header: "العميل",
+            copyable: false, // the name and the number each get their own copy icon
             render: (r) => (
               <div>
-                <p>{customerName(r)}</p>
-                {customerMobile(r) && <p className="text-xs text-slate-400 tabular-nums" dir="ltr">{customerMobile(r)}</p>}
+                <p>
+                  <CopyableText value={customerName(r)} kind="name" />
+                </p>
+                {customerMobile(r) && (
+                  <p className="text-xs text-slate-400 tabular-nums">
+                    <CopyableText value={customerMobile(r)} kind="phone">
+                      <span dir="ltr">{customerMobile(r)}</span>
+                    </CopyableText>
+                  </p>
+                )}
               </div>
             ),
           },

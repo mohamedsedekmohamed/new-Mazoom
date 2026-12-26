@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import type { LocalizedString, PaginatedMeta } from "@/types";
 import { cn, renderLocalized } from "@/utils/helpers";
+import { CopyableText, cleanCopyValue, copyKindForHeader, nodeText } from "@/components/ui/CopyButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
 import { TableSkeleton } from "@/components/ui/Skeleton";
@@ -14,6 +15,11 @@ export interface ColumnDef<T> {
   accessorKey?: string;
   render?: (row: T, index: number, globalIndex: number) => React.ReactNode;
   className?: string;
+  /**
+   * Copy icon beside the cell's text. Name and phone columns (recognised by their header) get it by themselves;
+   * `false` turns it off, `true` adds it to any other column, a function picks the exact value to copy.
+   */
+  copyable?: boolean | ((row: T) => string | null | undefined);
 }
 
 export interface DataTableProps<T> {
@@ -298,6 +304,7 @@ export function DataTable<T>({
                     )}
                     {visibleColumns.map((col, colIdx) => {
                       let cellContent: React.ReactNode = null;
+                      const copyKind = copyKindForHeader(col.header);
 
                       if (col.render) {
                         cellContent = col.render(row, rowIndex, globalIndex);
@@ -323,6 +330,19 @@ export function DataTable<T>({
                           }
                         } else {
                           cellContent = "-";
+                        }
+                      }
+
+                      if (col.copyable !== false && (col.copyable || copyKind)) {
+                        const copyValue = cleanCopyValue(
+                          typeof col.copyable === "function" ? col.copyable(row) : nodeText(cellContent)
+                        );
+                        if (copyValue) {
+                          cellContent = (
+                            <CopyableText value={copyValue} kind={copyKind ?? "text"}>
+                              {cellContent}
+                            </CopyableText>
+                          );
                         }
                       }
 

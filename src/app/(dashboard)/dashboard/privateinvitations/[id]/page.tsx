@@ -110,7 +110,7 @@ export default function PrivateInvitationWorkspacePage({
       {activeTab === "reports" && <ReportsTab eventId={id} isCustom />}
       {activeTab === "enterevent" && <EnterEventTab eventId={id} isCustom />}
       {activeTab === "package" && <EventPackageTab eventId={id} isCustom />}
-      {activeTab === "scanner" && <QrScannerTab eventId={id} isCustom />}
+      {activeTab === "scanner" && <QrScannerTab eventId={id} isCustom eventTitle={detailQuery.data.title} />}
       {activeTab === "memories" && <EventMemoriesTab eventId={id} isCustom />}
       {activeTab === "customvoice" && <CustomVoiceMessagesView eventId={id} />}
       {activeTab === "chats" && <GuestChatsTab eventId={id} isCustom />}

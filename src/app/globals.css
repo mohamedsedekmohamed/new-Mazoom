@@ -298,3 +298,76 @@ html[data-surface="dashboard"].dark ::-webkit-scrollbar-track {
   background-color: #0b141a;
   background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), radial-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px);
 }
+
+/* ─── QR scanner: guest welcome after a confirmed entry ──────────────────── */
+@keyframes scan-welcome-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+.scan-welcome-in {
+  animation: scan-welcome-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes scan-draw {
+  to { stroke-dashoffset: 0; }
+}
+.scan-check-ring {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: scan-draw 0.6s cubic-bezier(0.65, 0, 0.45, 1) 0.1s forwards;
+}
+.scan-check-mark {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: scan-draw 0.35s cubic-bezier(0.65, 0, 0.45, 1) 0.6s forwards;
+}
+@keyframes scan-ping {
+  0%   { transform: scale(0.85); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.scan-ping {
+  opacity: 0;
+  animation: scan-ping 1s ease-out 0.6s both;
+}
+@keyframes scan-confetti {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
+  15%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(var(--r)); }
+}
+.scan-confetti > span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: 0;
+  animation: scan-confetti 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both;
+}
+.scan-stagger > * {
+  animation: row-in 0.4s ease-out both;
+}
+.scan-stagger > *:nth-child(1) { animation-delay: 0.55s; }
+.scan-stagger > *:nth-child(2) { animation-delay: 0.65s; }
+.scan-stagger > *:nth-child(3) { animation-delay: 0.75s; }
+.scan-stagger > *:nth-child(4) { animation-delay: 0.85s; }
+.scan-stagger > *:nth-child(5) { animation-delay: 0.95s; }
+.scan-stagger > *:nth-child(6) { animation-delay: 1.05s; }
+@keyframes scan-countdown {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+.scan-countdown {
+  transform-origin: left;
+  animation: scan-countdown var(--scan-countdown, 8s) linear both;
+}
+[dir="rtl"] .scan-countdown {
+  transform-origin: right;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-welcome-in,
+  .scan-ping,
+  .scan-stagger > *,
+  .scan-countdown { animation: none; }
+  .scan-confetti { display: none; }
+  .scan-check-ring,
+  .scan-check-mark { animation: none; stroke-dashoffset: 0; }
+}

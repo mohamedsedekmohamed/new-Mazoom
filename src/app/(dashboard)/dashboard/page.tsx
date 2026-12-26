@@ -52,10 +52,10 @@ export default function DashboardOverviewPage() {
   };
 
   const chartData = [
-    { name: locale === "ar" ? "الموظفين" : "Employees", count: dashboardData.employees },
+    { name: locale === "ar" ? "موظفين الشركة" : "Company Staff", count: dashboardData.employees },
     { name: locale === "ar" ? "المستخدمين" : "Users", count: dashboardData.users },
     { name: locale === "ar" ? "الأحداث" : "Events", count: dashboardData.current_event },
-    { name: locale === "ar" ? "الأحداث الخاصة" : "Custom Events", count: dashboardData.custom_events },
+    { name: locale === "ar" ? "دعـوات Link" : "Link Invitations", count: dashboardData.custom_events },
   ];
 
   return (
@@ -80,7 +80,7 @@ export default function DashboardOverviewPage() {
               href: "#",
             },
             {
-              title: locale === "ar" ? "الموظفين" : "Employees",
+              title: locale === "ar" ? "موظفين الشركة" : "Company Staff",
               value: dashboardData.employees,
               icon: <UsersRound className="w-5 h-5 text-primary" />,
               color: "bg-green-50 dark:bg-green-900/20",
@@ -122,14 +122,14 @@ export default function DashboardOverviewPage() {
               href: "#",
             },
             {
-              title: locale === "ar" ? "الأحداث الخاصة المحذوفة" : "Deleted Custom Events",
+              title: locale === "ar" ? "دعوات Link المحذوفة" : "Deleted Link Invitations",
               value: dashboardData.deleted_custom_events,
               icon: <CalendarX className="w-5 h-5 text-primary" />,
               color: "bg-red-50 dark:bg-red-900/20",
               href: "#",
             },
             {
-              title: locale === "ar" ? "الأحداث الخاصة" : "Custom Events",
+              title: locale === "ar" ? "دعـوات Link" : "Link Invitations",
               value: dashboardData.custom_events,
               icon: <CalendarDays className="w-5 h-5 text-primary" />,
               color: "bg-indigo-50 dark:bg-indigo-900/20",
@@ -235,7 +235,7 @@ export default function DashboardOverviewPage() {
                 </div>
                 <div>
                   <p className="text-sm font-bold text-slate-800 dark:text-white">
-                    {locale === "ar" ? "الأحداث الخاصة" : "Custom Events"}
+                    {locale === "ar" ? "دعـوات Link" : "Link Invitations"}
                   </p>
                   <p className="text-xs text-slate-400">{locale === "ar" ? "الأحداث المخصصة" : "Customized events"}</p>
                 </div>

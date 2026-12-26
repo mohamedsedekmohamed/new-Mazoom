@@ -5,30 +5,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LIVE_STATUS_QUERY } from "@/lib/queryClient";
 import toast from "react-hot-toast";
 import {
-  Check,
-  Copy,
-  Download,
   FileSpreadsheet,
   Gift,
-  LogIn,
-  MapPin,
   MessageSquare,
   MoreHorizontal,
-  QrCode,
-  RefreshCw,
   Send,
   Sparkles,
   Trash2,
-  X,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useCrossPageSelection } from "@/hooks/useCrossPageSelection";
 import { useDebounce } from "@/hooks/useDebounce";
-import { eventsService } from "@/services/events.service";
+import { EVENTS_KEYS, eventsService } from "@/services/events.service";
 import { EVENT_HOSTS_KEYS, HOST_REPORT_CARDS, eventHostsService, type HostGuest } from "@/services/eventHosts.service";
 import { sendEventsService, type MediaType, type SendingMode } from "@/services/sendEvents.service";
 import { parseApiError } from "@/utils/apiError";
 import { exportToExcel } from "@/utils/excelExport";
-import { cn, safeExternalUrl } from "@/utils/helpers";
+import { cn } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type ColumnDef } from "@/components/ui/DataTable";
 import { DeleteModal } from "@/components/ui/DeleteModal";
@@ -36,8 +29,8 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { FileUploadField } from "@/components/ui/FileUploadField";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { useGuestRowMenu } from "@/components/events/workspace/GuestRowMenu";
 
-const EVENT_LOGIN_URL = "https://www.mazoominvitations.com/event-login/";
 const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
   { value: "image", label: "🖼️ صورة" },
   { value: "video", label: "🎥 فيديو" },
@@ -45,10 +38,6 @@ const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
 ];
 
 type Dialog =
-  | { kind: "rowMenu"; row: HostGuest }
-  | { kind: "confirm"; title: string; message: string; run: () => Promise<unknown> }
-  | { kind: "count"; title: string; available: number; run: (n: number) => Promise<unknown> }
-  | { kind: "personal"; row: HostGuest; mode: "congrats" | "apologize" }
   | { kind: "pickType"; title: string; run: (t: MediaType) => Promise<unknown> }
   | { kind: "pickMode"; then: "custom" | "congratulation" }
   | { kind: "custom"; mode: SendingMode }
@@ -57,6 +46,7 @@ type Dialog =
 /** Port of CradRouteItems/EventHostUsers.jsx — one host's report cards + guests with send actions */
 export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> = ({ eventId, hostId }) => {
   const canBulk = true; // legacy EventHostUsers.jsx had no role checks
+  const { role } = useAuth();
   const queryClient = useQueryClient();
 
   const [type, setType] = useState("all");
@@ -66,7 +56,6 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
   const [phoneSettingId, setPhoneSettingId] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [text, setText] = useState("");
-  const [count, setCount] = useState(1);
   const [mediaType, setMediaType] = useState<MediaType>("image");
   const [file, setFile] = useState<File | null>(null);
 
@@ -81,6 +70,8 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
     ...LIVE_STATUS_QUERY,
   });
   const phonesQuery = useQuery({ queryKey: ["send-broadcast", "phones"], queryFn: eventsService.getEventFormLists });
+  // already loaded by the page header (EventSubPage): read here for the reminder file
+  const eventQuery = useQuery({ queryKey: EVENTS_KEYS.detail(eventId), queryFn: () => eventsService.getEventById(eventId) });
 
   const rows = useMemo(() => guestsQuery.data?.data ?? [], [guestsQuery.data]);
   // Selection survives paging/search: bulk actions get every selected row, not just this page's
@@ -90,7 +81,6 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
   const close = () => {
     setDialog(null);
     setText("");
-    setCount(1);
     setFile(null);
     setMediaType("image");
   };
@@ -141,73 +131,18 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
     }
     setDialog(d);
   };
-  const confirm = (title: string, message: string, fn: () => Promise<unknown>) => setDialog({ kind: "confirm", title, message, run: fn });
-
-  /** Legacy row dropdown (EventHostUsers.jsx actionGroups) */
-  const rowGroups = (row: HostGuest) => [
-    {
-      title: "عمليات الإرسال",
-      items: [
-        { label: "QR أساسي", icon: <QrCode className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال QR Code لهذا المستخدم؟", () => sendEventsService.sendQr(row.id, phoneSettingId)) },
-        { label: "QR جديد", icon: <RefreshCw className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال QR جديد لهذا المستخدم؟", () => sendEventsService.sendNewQr(row.id, phoneSettingId)) },
-        ...(row.qr_image?.qr_link
-          ? [{ label: "تنزيل QR", icon: <Download className="w-4 h-4" />, onClick: () => window.open(safeExternalUrl(row.qr_image!.qr_link), "_blank", "noopener") }]
-          : []),
-        { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
-      ],
+  /** Same "التحكم" actions as the event's send tab (shared component) */
+  const rowMenu = useGuestRowMenu({
+    eventId,
+    phoneSettingId,
+    scanOnly: role === "scan_employee",
+    // reminders attach the event's own file, like the send tab
+    reminderFileUrl: eventQuery.data?.file,
+    onChanged: () => {
+      void queryClient.invalidateQueries({ queryKey: ["event-hosts", "guests", eventId, hostId] });
+      void queryClient.invalidateQueries({ queryKey: EVENT_HOSTS_KEYS.report(eventId, hostId) });
     },
-    {
-      title: "الإجراءات والرسائل",
-      items: [
-        {
-          label: "قبول",
-          icon: <Check className="w-4 h-4" />,
-          onClick: () => {
-            const available = (row.users_count ?? 1) - (row.accept_count ?? 0);
-            if (available <= 0) {
-              toast.error("لا يمكن القبول، العدد المتاح انتهى ❌");
-              return;
-            }
-            setCount(1);
-            setDialog({ kind: "count", title: "تأكيد القبول", available, run: (n) => sendEventsService.accept(row.id, n) });
-          },
-        },
-        { label: "رفض", icon: <X className="w-4 h-4" />, onClick: () => confirm("تأكيد الرفض", "هل تريد رفض هذا المستخدم؟", () => sendEventsService.refuse(row.id)) },
-        { label: "تهنئة", icon: <Gift className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "congrats" }) },
-        { label: "اعتذار", icon: <MessageSquare className="w-4 h-4" />, onClick: () => setDialog({ kind: "personal", row, mode: "apologize" }) },
-      ],
-    },
-    {
-      title: "أدوات إضافية",
-      items: [
-        {
-          label: "دخول",
-          icon: <LogIn className="w-4 h-4" />,
-          onClick: () => {
-            const available = (row.users_count ?? 1) - (row.scan_count ?? 0);
-            if (available <= 0) {
-              toast.error("لا يمكن تسجيل الدخول، العدد المتاح انتهى ❌");
-              return;
-            }
-            setCount(1);
-            setDialog({ kind: "count", title: "تأكيد تسجيل الدخول", available, run: (n) => sendEventsService.login(row.id, n) });
-          },
-        },
-        {
-          label: "الرابط",
-          icon: <Copy className="w-4 h-4" />,
-          onClick: async () => {
-            try {
-              await navigator.clipboard.writeText(`${EVENT_LOGIN_URL}${row.code ?? ""}`);
-              toast.success("تم نسخ رابط الدخول بنجاح ✅");
-            } catch {
-              toast.error("حصل خطأ أثناء نسخ الرابط ❌");
-            }
-          },
-        },
-      ],
-    },
-  ];
+  });
 
   const columns: ColumnDef<HostGuest>[] = [
     { header: "الاسم", accessorKey: "name" },
@@ -216,13 +151,13 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
     { header: "QR مرسل", render: (r) => r.qr_sent || "-" },
     { header: "تم القبول", render: (r) => r.is_accepted || "-" },
     { header: "تم الإرسال", render: (r) => r.is_sent || "-" },
-    { header: "تم المسح", render: (r) => r.scan || "-" },
+    { header: "رقم الإرسال", render: (r) => (r.phone_number ? <span dir="ltr">{r.phone_number}</span> : "-") },
     { header: "نوع الإرسال", render: (r) => r.send_type || "-" },
     { header: "الحالة", render: (r) => r.status || "-" },
     {
       header: "التحكم",
       render: (r) => (
-        <button type="button" title="التحكم" onClick={() => setDialog({ kind: "rowMenu", row: r })} className="p-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white cursor-pointer">
+        <button type="button" title="التحكم" onClick={() => rowMenu.openMenu(r)} className="p-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white cursor-pointer">
           <MoreHorizontal className="w-4 h-4" />
         </button>
       ),
@@ -309,89 +244,7 @@ export const EventHostGuestsView: React.FC<{ eventId: string; hostId: string }> 
       )}
 
       {/* ─── Dialogs ─── */}
-      <Modal isOpen={dialog?.kind === "rowMenu"} onClose={close} title={dialog?.kind === "rowMenu" ? `التحكم — ${dialog.row.name}` : ""} maxWidthClass="max-w-xl">
-        {dialog?.kind === "rowMenu" && (
-          <div className="space-y-4">
-            {rowGroups(dialog.row).map((g) => (
-              <div key={g.title}>
-                <p className="text-xs font-bold text-slate-400 mb-2">{g.title}</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {g.items.map((it) => (
-                    <button
-                      key={it.label}
-                      type="button"
-                      onClick={() => {
-                        setDialog(null);
-                        void it.onClick();
-                      }}
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm hover:bg-primary hover:text-white cursor-pointer"
-                    >
-                      {it.icon}
-                      {it.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
-
-      <Modal isOpen={dialog?.kind === "confirm"} onClose={close} title={dialog?.kind === "confirm" ? dialog.title : ""} maxWidthClass="max-w-sm">
-        {dialog?.kind === "confirm" && (
-          <div className="space-y-4">
-            <p className="text-sm">{dialog.message}</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close}>إلغاء</Button>
-              <Button isLoading={run.isPending} onClick={() => exec(dialog.run)}>تأكيد</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal isOpen={dialog?.kind === "count"} onClose={close} title={dialog?.kind === "count" ? dialog.title : ""} maxWidthClass="max-w-sm">
-        {dialog?.kind === "count" && (
-          <div className="space-y-4">
-            <p className="text-sm">العدد المتاح: <b>{dialog.available}</b></p>
-            <Select
-              value={String(count)}
-              onChange={(e) => setCount(Number(e.target.value))}
-              options={Array.from({ length: dialog.available }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close}>إلغاء</Button>
-              <Button isLoading={run.isPending} onClick={() => exec(() => dialog.run(count))}>تأكيد</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={dialog?.kind === "personal"}
-        onClose={close}
-        title={dialog?.kind === "personal" ? `${dialog.mode === "congrats" ? "إرسال تهنئة" : "إرسال اعتذار"} إلى ${dialog.row.name}` : ""}
-        maxWidthClass="max-w-lg"
-      >
-        {dialog?.kind === "personal" && (
-          <div className="space-y-4">
-            <Textarea label="نص الرسالة" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-            <div className="flex justify-end">
-              <Button
-                isLoading={run.isPending}
-                onClick={() => {
-                  if (!text.trim()) {
-                    toast.error("يجب كتابة رسالة ⚠️");
-                    return;
-                  }
-                  exec(() => (dialog.mode === "congrats" ? sendEventsService.congratulate(dialog.row.id, text.trim()) : sendEventsService.apologize(dialog.row.id, text.trim())));
-                }}
-              >
-                إرسال الآن
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {rowMenu.dialogs}
 
       <Modal isOpen={dialog?.kind === "pickType"} onClose={close} title={dialog?.kind === "pickType" ? dialog.title : ""} maxWidthClass="max-w-sm">
         {dialog?.kind === "pickType" && (

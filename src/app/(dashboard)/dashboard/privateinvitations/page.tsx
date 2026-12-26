@@ -82,7 +82,7 @@ export default function PrivateInvitationsPage() {
 
   const columns: ColumnDef<PrivateEventItem>[] = [
     {
-      header: "عنوان الدعوة الخاصة",
+      header: "عنوان دعوة Link",
       render: (row) => (
         <Link
           href={`/dashboard/privateinvitations/${row.id}`}
@@ -171,14 +171,14 @@ export default function PrivateInvitationsPage() {
   return (
     <div className="space-y-5">
       <CrudHeader
-        title="الدعوات الخاصة"
+        title="دعـوات Link"
         icon={<Sparkles className="w-6 h-6" />}
         totalCount={query.data?.meta?.total ?? rows.length}
         search={search}
         onSearchChange={setSearch}
         onRefresh={() => void query.refetch()}
         addLink={canModify ? "/dashboard/privateinvitations/add" : undefined}
-        addText="إضافة دعوة خاصة"
+        addText="إضافة دعوة Link"
         selectedCount={canModify ? selectedIds.length : 0}
         onBulkDelete={canModify ? () => setBulkDeleteOpen(true) : undefined}
       />
@@ -234,7 +234,7 @@ export default function PrivateInvitationsPage() {
 
       <DeleteModal
         isOpen={bulkDeleteOpen}
-        message={`هل تريد حذف ${selectedIds.length} دعوات خاصة محددة؟`}
+        message={`هل تريد حذف ${selectedIds.length} من دعوات Link المحددة؟`}
         isDeleting={bulkDeleteMutation.isPending}
         onClose={() => setBulkDeleteOpen(false)}
         onConfirm={() => bulkDeleteMutation.mutate(selectedIds)}

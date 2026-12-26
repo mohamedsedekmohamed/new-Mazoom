@@ -30,8 +30,8 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   {
     id: "private-invitations",
     href: "/dashboard/privateinvitations",
-    label: { ar: "الدعوات الخاصة", en: "Private Invitations" },
-    keywords: ["خاصة", "دعوات", "private", "custom"],
+    label: { ar: "دعـوات Link", en: "Link Invitations" },
+    keywords: ["لينك", "link", "خاصة", "دعوات", "private", "custom"],
     roles: ["admin", "employee", "scan_employee"],
     group: "events",
   },
@@ -54,8 +54,8 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
   {
     id: "assistants",
     href: "/dashboard/assistant",
-    label: { ar: "المساعدين والموظفين", en: "Assistants & Staff" },
-    keywords: ["مساعدين", "موظفين", "assistants", "staff"],
+    label: { ar: "موظفين الشركة", en: "Company Staff" },
+    keywords: ["موظفين الشركة", "مساعدين", "موظفين", "assistants", "staff", "company"],
     roles: ["admin", "employee"],
     group: "people",
   },

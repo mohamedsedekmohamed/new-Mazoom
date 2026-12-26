@@ -153,7 +153,7 @@ export const EventWorkspaceView: React.FC<{ eventId: string; backHref?: string }
       {activeTab === "send" && <SendBroadcastTab eventId={eventId} />}
       {activeTab === "reports" && <ReportsTab eventId={eventId} />}
       {activeTab === "enterevent" && <EnterEventTab eventId={eventId} />}
-      {activeTab === "scanner" && <QrScannerTab eventId={eventId} />}
+      {activeTab === "scanner" && <QrScannerTab eventId={eventId} eventTitle={event.title} />}
       {activeTab === "location" && (
         <EventLocationTab event={event} onUpdated={() => void eventQuery.refetch()} />
       )}
