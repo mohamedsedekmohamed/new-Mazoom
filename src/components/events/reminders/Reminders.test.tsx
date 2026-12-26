@@ -141,11 +141,13 @@ describe("إرسال الدعوات: both reminders", () => {
 describe("report page (عدم التذكير): both reminders", () => {
   const renderReport = () => wrap(<EventReportUsersView eventId="522" cfg={EVENT_REPORT_KINDS.not_remeber_users!} label="عدم التذكير" />);
 
-  it("adds التذكير بالصورة next to تذكير and موعد التذكير", async () => {
+  it("has the same two reminders as the send tab: تذكير and التذكير بالصورة", async () => {
     renderReport();
     await selectGuest();
     expect(screen.getByRole("button", { name: "تذكير" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "موعد التذكير" })).toBeTruthy();
+    // the old third button (set_remeber_at) is gone
+    expect(screen.queryByRole("button", { name: "موعد التذكير" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /تذكير|التذكير/ }).map((b) => b.textContent?.trim())).toEqual(["تذكير", "التذكير بالصورة"]);
     fireEvent.click(screen.getByRole("button", { name: "التذكير بالصورة" }));
     scheduleImageReminder("2026-12-31T09:30");
     await waitFor(() =>

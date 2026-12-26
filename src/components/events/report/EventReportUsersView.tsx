@@ -8,9 +8,9 @@ import {
   AlertTriangle,
   Bell,
   BellRing,
-  CalendarClock,
   FileSpreadsheet,
   Gift,
+  Link2,
   MessageSquare,
   RefreshCw,
   Send,
@@ -60,11 +60,11 @@ const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
 ];
 
 type Dialog =
+  | { kind: "confirm"; title: string; message: string; success: string; run: () => Promise<unknown> }
   | { kind: "pickType"; title: string; run: (t: MediaType) => Promise<unknown> }
   | { kind: "pickMode"; then: "custom" | "congratulation" | "remember" }
   | { kind: "custom"; mode: SendingMode }
   | { kind: "remember"; mode: SendingMode }
-  | { kind: "rememberAt" }
   | { kind: "imageReminder" }
   | { kind: "delete" };
 
@@ -95,14 +95,15 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const [text, setText] = useState("");
   const [mediaType, setMediaType] = useState<MediaType>("image");
   const [file, setFile] = useState<File | null>(null);
-  const [rememberAt, setRememberAt] = useState("");
 
   const listQuery = useQuery({
     queryKey: EVENT_REPORTS_KEYS.list(cfg.path, eventId, page, debounced),
     queryFn: () => eventReportsService.getList(cfg, eventId, page, debounced),
     ...LIVE_STATUS_QUERY,
   });
-  const needsPhone = cfg.bulk.some((a) => ["meta", "custom", "congratulation", "remember", "wedding", "failTemplate"].includes(a));
+  const needsPhone = cfg.bulk.some((a) =>
+    ["meta", "attendanceConfirm", "linkInvitation", "custom", "congratulation", "remember", "wedding", "failTemplate"].includes(a)
+  );
   const phonesQuery = useQuery({
     queryKey: ["send-broadcast", "phones"],
     queryFn: eventsService.getEventFormLists,
@@ -119,7 +120,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
     setText("");
     setFile(null);
     setMediaType("image");
-    setRememberAt("");
   };
 
   const run = useMutation({
@@ -337,6 +337,37 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
               </Button>
             </>
           )}
+          {has("attendanceConfirm") && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Send className="w-4 h-4" />}
+              onClick={() =>
+                needPhone() &&
+                open({
+                  kind: "confirm",
+                  title: "تأكيد إرسال رسالة التأكيد",
+                  message: `هل تريد إرسال دعوة تأكيد الحضور إلى ${selected.length} مدعو؟`,
+                  success: "تم إرسال رسالة التأكيد بنجاح",
+                  run: () => sendEventsService.sendAttendanceConfirmation(ids(), phoneSettingId),
+                })
+              }
+            >
+              رسالة تأكيد
+            </Button>
+          )}
+          {has("linkInvitation") && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Link2 className="w-4 h-4" />}
+              onClick={() =>
+                needPhone() && open({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, ids()) })
+              }
+            >
+              دعوة بالرابط
+            </Button>
+          )}
           {has("custom") && (
             <Button size="sm" variant="secondary" leftIcon={<MessageSquare className="w-4 h-4" />} onClick={() => open(cfg.customFixedMode ? { kind: "custom", mode: cfg.customFixedMode } : { kind: "pickMode", then: "custom" })}>
               رسالة مخصصة
@@ -350,11 +381,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
           {has("imageReminder") && (
             <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} onClick={() => open({ kind: "imageReminder" })}>
               التذكير بالصورة
-            </Button>
-          )}
-          {has("setRememberAt") && (
-            <Button size="sm" variant="secondary" leftIcon={<CalendarClock className="w-4 h-4" />} onClick={() => open({ kind: "rememberAt" })}>
-              موعد التذكير
             </Button>
           )}
           {has("congratulation") && (
@@ -398,6 +424,18 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
       )}
 
       {/* ─── Dialogs ─── */}
+      <Modal isOpen={dialog?.kind === "confirm"} onClose={close} title={dialog?.kind === "confirm" ? dialog.title : ""} maxWidthClass="max-w-sm">
+        {dialog?.kind === "confirm" && (
+          <div className="space-y-4">
+            <p className="text-sm">{dialog.message}</p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={close}>إلغاء</Button>
+              <Button isLoading={run.isPending} onClick={() => exec(dialog.run, dialog.success)}>تأكيد</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <Modal isOpen={dialog?.kind === "pickType"} onClose={close} title={dialog?.kind === "pickType" ? dialog.title : ""} maxWidthClass="max-w-sm">
         {dialog?.kind === "pickType" && typePicker((t) => exec(() => dialog.run(t), "تم الإرسال بنجاح"))}
       </Modal>
@@ -481,28 +519,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
             onCancel={close}
             onSubmit={(at) => exec(() => sendEventsService.sendImageReminders(ids(), at), "تمت جدولة التذكير بالصورة بنجاح")}
           />
-        )}
-      </Modal>
-
-      <Modal isOpen={dialog?.kind === "rememberAt"} onClose={close} title="تحديد موعد التذكير" maxWidthClass="max-w-sm">
-        {dialog?.kind === "rememberAt" && (
-          <div className="space-y-4">
-            <Input label="موعد التذكير" type="datetime-local" value={rememberAt} onChange={(e) => setRememberAt(e.target.value)} />
-            <div className="flex justify-end">
-              <Button
-                isLoading={run.isPending}
-                onClick={() => {
-                  if (!rememberAt) {
-                    toast.error("اختر موعد التذكير");
-                    return;
-                  }
-                  exec(() => eventReportsService.setRememberAt(ids(), rememberAt), "تم تحديد موعد التذكير بنجاح");
-                }}
-              >
-                حفظ ({selectedIds.length})
-              </Button>
-            </div>
-          </div>
         )}
       </Modal>
 

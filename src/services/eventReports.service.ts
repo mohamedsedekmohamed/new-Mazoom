@@ -13,10 +13,11 @@ import type { SendEventUser } from "@/services/sendEvents.service";
 export type ReportBulkAction =
   | "newFormat" // التصميم القديم / الجديد → new-send-event-invitation
   | "meta" // send_event_users (image | video | pdf)
+  | "attendanceConfirm" // extra-templates/attendance_confirmation_message (رسالة تأكيد)
+  | "linkInvitation" // send-link-invitation (دعوة بالرابط)
   | "custom" // send-custom-message
   | "congratulation" // send-congratulation-messages
   | "remember" // remember-users-to-event
-  | "setRememberAt" // set_remeber_at
   | "imageReminder" // events/send-reminders (التذكير بالصورة)
   | "wedding" // event_user/sendWedingMsg
   | "failTemplate" // sendMessageFashalTemplate
@@ -87,7 +88,8 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     path: "failed-event-details",
     listKey: "data",
     exportPath: "excel-failed-event-details",
-    bulk: ["newFormat", "meta", "custom", "congratulation", "delete"],
+    // "لم يتم التأكيد": also the send tab's attendance confirmation and link invitation
+    bulk: ["newFormat", "meta", "attendanceConfirm", "linkInvitation", "custom", "congratulation", "delete"],
     editMobile: true,
     columns: "users",
   },
@@ -103,7 +105,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     path: "is_remember",
     listKey: "data",
     exportPath: "excel_is_remember",
-    bulk: ["newFormat", "remember", "imageReminder", "setRememberAt", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "delete"],
     columns: "remember",
   },
   not_remeber_users: {
@@ -112,7 +114,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     listKey: "not_remember_users",
     fallbackListKeys: ["data"],
     exportPath: "excel_not_remember_users",
-    bulk: ["newFormat", "remember", "imageReminder", "setRememberAt", "delete"],
+    bulk: ["newFormat", "remember", "imageReminder", "delete"],
     columns: "remember",
   },
   "non-attendance-event-details": {
@@ -188,12 +190,6 @@ export function failedSendError(log?: string | null): string {
   }
 }
 
-/** "YYYY-MM-DDTHH:mm" → "YYYY-MM-DD HH:mm:ss" (legacy formatDateTime) */
-export const toServerDateTime = (v: string) => {
-  const s = v.replace("T", " ");
-  return s.length === 16 ? `${s}:00` : s;
-};
-
 export const EVENT_REPORTS_KEYS = {
   list: (kind: string, eventId: string, page: number, search: string) =>
     ["event-reports", kind, eventId, page, search] as const,
@@ -252,15 +248,6 @@ export const eventReportsService = {
     fd.append("old_event_users[0][users_count]", String(row.users_count ?? 1));
     const { data } = await api.post<{ success?: string; message?: string }>("/admin/update_event_users", fd);
     return { message: data?.success ?? data?.message };
-  },
-
-  /** POST /admin/set_remeber_at { event_users_ids, remeber_at: "YYYY-MM-DD HH:mm:ss" } */
-  setRememberAt: async (ids: number[], at: string) => {
-    const { data } = await api.post<{ message?: string }>("/admin/set_remeber_at", {
-      event_users_ids: ids,
-      remeber_at: toServerDateTime(at),
-    });
-    return data ?? {};
   },
 
   /** POST /admin/send_invite_utility_msg { event_id, users: [{ id, count }] } */
