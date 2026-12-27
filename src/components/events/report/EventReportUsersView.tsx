@@ -23,6 +23,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import {
   EVENT_REPORTS_KEYS,
+  REPORT_STATUS_FILTERS,
   eventReportsService,
   failedSendError,
   type ReportBulkAction,
@@ -51,6 +52,7 @@ const INVITE_STATUS: Record<string, { label: string; className: string }> = {
   attend: { label: "تأكيد الحضور", className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" },
   "not-attend": { label: "اعتذار", className: "bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" },
   failed: { label: "فشل", className: "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" },
+  "failed-v2": { label: "فشل", className: "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" },
 };
 
 const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
@@ -88,6 +90,14 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search, 400);
+  // Invitation-status filter (several can be on; none = everyone)
+  const statusOptions = cfg.statusFilter === false ? [] : REPORT_STATUS_FILTERS.filter((f) => !cfg.hiddenStatusFilters?.includes(f.key));
+  const [statusKeys, setStatusKeys] = useState<string[]>([]);
+  const statuses = REPORT_STATUS_FILTERS.filter((f) => statusKeys.includes(f.key)).flatMap((f) => f.values);
+  const toggleStatus = (key: string | null) => {
+    setStatusKeys((cur) => (key === null ? [] : cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+    setPage(1);
+  };
   const [phoneSettingId, setPhoneSettingId] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [editing, setEditing] = useState<{ id: number; mobile: string } | null>(null);
@@ -97,8 +107,8 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
   const [file, setFile] = useState<File | null>(null);
 
   const listQuery = useQuery({
-    queryKey: EVENT_REPORTS_KEYS.list(cfg.path, eventId, page, debounced),
-    queryFn: () => eventReportsService.getList(cfg, eventId, page, debounced),
+    queryKey: EVENT_REPORTS_KEYS.list(cfg.path, eventId, page, debounced, statuses),
+    queryFn: () => eventReportsService.getList(cfg, eventId, page, debounced, statuses),
     ...LIVE_STATUS_QUERY,
   });
   const needsPhone = cfg.bulk.some((a) =>
@@ -138,19 +148,39 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
 
   const exportMutation = useMutation({
     mutationFn: () => eventReportsService.getExport(cfg.exportPath!, eventId),
-    onSuccess: (data) =>
-      exportToExcel({
+    onSuccess: (data) => {
+      if (data.length === 0) {
+        toast.error("لا توجد بيانات لتصديرها");
+        return;
+      }
+      return exportToExcel({
         data,
-        fileName: `event_${eventId}_users`,
-        sheetName: "Users",
-        columns: [
-          { header: "Name", accessor: (u) => u.name },
-          { header: "Mobile", accessor: (u) => u.mobile || "N/A" },
-          { header: "ScanCount", accessor: (u) => u.scan_count },
-          { header: "users_count", accessor: (u) => u.users_count },
-          { header: "accept_count", accessor: (u) => u.accept_count },
-        ],
-      }),
+        ...(cfg.columns === "failed"
+          ? {
+              // فشل الإرسال: why each message failed, as in the table
+              fileName: `event_${eventId}_failed_users`,
+              sheetName: "Failed",
+              columns: [
+                { header: "Name", accessor: (u: ReportUser) => u.name },
+                { header: "Mobile", accessor: (u: ReportUser) => u.mobile || "N/A" },
+                { header: "users_count", accessor: (u: ReportUser) => u.users_count },
+                { header: "Status", accessor: (u: ReportUser) => u.status ?? "" },
+                { header: "Error", accessor: (u: ReportUser) => failedSendError(u.log) },
+              ],
+            }
+          : {
+              fileName: `event_${eventId}_users`,
+              sheetName: "Users",
+              columns: [
+                { header: "Name", accessor: (u: ReportUser) => u.name },
+                { header: "Mobile", accessor: (u: ReportUser) => u.mobile || "N/A" },
+                { header: "ScanCount", accessor: (u: ReportUser) => u.scan_count },
+                { header: "users_count", accessor: (u: ReportUser) => u.users_count },
+                { header: "accept_count", accessor: (u: ReportUser) => u.accept_count },
+              ],
+            }),
+      });
+    },
     onError: (err) => toast.error(parseApiError(err, "حدث خطأ أثناء تنزيل الملف").message),
   });
 
@@ -318,6 +348,44 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
           </Button>
         )}
       </div>
+
+      {statusOptions.length > 0 && (
+        <div role="group" aria-label="تصفية حسب حالة الدعوة" className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">حالة الدعوة:</span>
+          <button
+            type="button"
+            aria-pressed={statusKeys.length === 0}
+            onClick={() => toggleStatus(null)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer",
+              statusKeys.length === 0
+                ? "border-primary bg-primary text-white"
+                : "border-slate-200 text-slate-600 hover:border-primary/50 dark:border-slate-700 dark:text-slate-300"
+            )}
+          >
+            الكل
+          </button>
+          {statusOptions.map((f) => {
+            const on = statusKeys.includes(f.key);
+            return (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleStatus(f.key)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-bold transition-colors cursor-pointer",
+                  on
+                    ? cn("border-transparent ring-2 ring-primary/40", INVITE_STATUS[f.key]?.className)
+                    : "border-slate-200 text-slate-600 hover:border-primary/50 dark:border-slate-700 dark:text-slate-300"
+                )}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {canBulk && selectedIds.length > 0 && (
         <div className="flex flex-wrap gap-2 p-3 rounded-2xl bg-primary/5 border border-primary/20">

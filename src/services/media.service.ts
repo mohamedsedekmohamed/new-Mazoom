@@ -28,7 +28,26 @@ export interface WattsChatMessage {
 }
 
 /** GET /admin/watts_chat_meta — conversation with the real Meta delivery status (from webhooks) */
-export type MetaMessageStatus = "sent" | "delivered" | "read" | "failed" | "received";
+export type MetaMessageStatus = "pending" | "sent" | "delivered" | "read" | "failed" | "received";
+
+/** WhatsApp-style marks computed by the backend from the status and its timestamps */
+export type MetaMessageTicks = "none" | "clock" | "single" | "double_gray" | "double_blue" | "error";
+
+/** The template as approved on Meta (fetched by the backend, cached 30 min) */
+export interface MetaTemplateDetails {
+  name?: string | null;
+  language?: string | null;
+  category?: string | null;
+  approval_status?: string | null;
+  header?: { type?: string | null; text?: string | null } | null;
+  body?: string | null;
+  /** body with the guest's values filled in */
+  rendered_body?: string | null;
+  footer?: string | null;
+  buttons?: Array<{ type?: string | null; text?: string | null; url?: string | null; phone_number?: string | null }> | null;
+  parameters?: string[] | null;
+  source?: string | null;
+}
 
 export interface MetaChatMessage {
   id: number;
@@ -38,17 +57,51 @@ export interface MetaChatMessage {
   direction?: "outgoing" | "incoming";
   is_sent_by_me?: boolean | number;
   message_type?: string | null;
+  /** ready to show (the rendered body for templates) */
   message?: string | null;
+  raw_message?: string | null;
   template_name?: string | null;
+  template_details?: MetaTemplateDetails | null;
   status?: MetaMessageStatus | null;
   status_ar?: string | null;
+  ticks?: MetaMessageTicks | null;
+  is_sent?: boolean;
+  is_delivered?: boolean;
+  is_read?: boolean;
+  is_failed?: boolean;
   sent_at?: string | null;
   delivered_at?: string | null;
   read_at?: string | null;
   failed_at?: string | null;
+  /** e.g. "08:10 PM" — when the message was sent/received */
+  time_formatted?: string | null;
+  /** e.g. "2026-12-26" — groups messages by day */
+  date_key?: string | null;
   error_code?: string | number | null;
   error_message?: string | null;
   created_at?: string;
+}
+
+export interface MetaChatSummary {
+  total?: number;
+  incoming?: number;
+  outgoing?: number;
+  templates?: number;
+  sent?: number;
+  delivered?: number;
+  read?: number;
+  failed?: number;
+  pending?: number;
+}
+
+export interface MetaChatConversation {
+  messages: MetaChatMessage[];
+  summary: MetaChatSummary | null;
+  /** false when the backend couldn't fetch the templates from Meta (null: not reported) */
+  templatesSynced: boolean | null;
+  templatesSource: string | null;
+  /** the sending WhatsApp number */
+  displayPhoneNumber: string | null;
 }
 
 export const mediaService = {
@@ -151,9 +204,28 @@ export const mediaService = {
   },
   /** POST /admin/send_message { phone, phone_numer_id, message } — legacy KwWhatsapp.jsx reply box */
   /** phone_numer_id = new_settings row id (not the raw Meta phone number id) */
-  getWattsChatMeta: async (params: { phone: string; phone_numer_id: string | number }): Promise<MetaChatMessage[]> => {
-    const { data } = await api.get<{ data?: MetaChatMessage[] }>("/admin/watts_chat_meta", { params });
-    return data.data ?? [];
+  /** refreshTemplates: ask the backend to re-fetch the templates from Meta (?refresh_templates=1) */
+  getWattsChatMeta: async (params: {
+    phone: string;
+    phone_numer_id: string | number;
+    refreshTemplates?: boolean;
+  }): Promise<MetaChatConversation> => {
+    const { data } = await api.get<{
+      data?: MetaChatMessage[];
+      summary?: MetaChatSummary;
+      templates_synced?: boolean;
+      templates_source?: string;
+      display_phone_number?: string;
+    }>("/admin/watts_chat_meta", {
+      params: { phone: params.phone, phone_numer_id: params.phone_numer_id, ...(params.refreshTemplates ? { refresh_templates: 1 } : {}) },
+    });
+    return {
+      messages: Array.isArray(data?.data) ? data.data : [],
+      summary: data?.summary ?? null,
+      templatesSynced: typeof data?.templates_synced === "boolean" ? data.templates_synced : null,
+      templatesSource: data?.templates_source ?? null,
+      displayPhoneNumber: data?.display_phone_number ?? null,
+    };
   },
   // WhatsApp Calling API (/admin/whatsapp_call/*) lives in metaCall.service.ts
   sendWattsMessage: async (payload: { phone: string; phone_numer_id: string | number; message: string }): Promise<void> => {

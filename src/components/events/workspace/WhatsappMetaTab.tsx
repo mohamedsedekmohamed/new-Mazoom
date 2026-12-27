@@ -4,9 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
-  AlertCircle,
-  Check,
-  CheckCheck,
   Clock,
   Loader2,
   MessageCircle,
@@ -15,46 +12,20 @@ import {
   Send,
   UserRound,
   Users,
-  Zap,
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useDebounce } from "@/hooks/useDebounce";
 import { parseApiError } from "@/utils/apiError";
 import { Button } from "@/components/ui/Button";
 import { eventsService } from "@/services/events.service";
-import { mediaService, type MetaMessageStatus } from "@/services/media.service";
+import { mediaService } from "@/services/media.service";
 import { GUESTS_KEYS, guestsService } from "@/services/guests.service";
 import type { EventUserItem } from "@/types";
 import { cn, resolveMediaUrl } from "@/utils/helpers";
 import { Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { MetaCallTools } from "@/components/events/workspace/MetaCallTools";
-
-const TEMPLATE_LABELS: Record<string, string> = {
-  wedding_data_v1_ar: "تم وصل الدعوة",
-  wedding_data_v2_ar: "تم استلام الكود",
-  wedding_data_v_ar__10: "تم إرسال الكود بعد التحديث",
-  wedding_data_v12_ar: "نص رسالة الاعتذار",
-  send_congratulation_ar_new: "رد رسالة التهنئة",
-  car_msg5__: "نص الرد على رسالة التهنئة من الموبايل",
-  wedding_data_v7_ar: "تم إرسال موقع المناسبة",
-  wedding_data_v3_ar: "نعم / لا",
-};
-
-function decodeTemplate(text?: string) {
-  if (!text) return "";
-  return TEMPLATE_LABELS[text] ?? text.replace(/flow_(\d+)/gi, "قبل عدد دعوات $1");
-}
-
-/** Meta delivery status: ✓ sent · ✓✓ delivered · blue ✓✓ read · ! failed */
-const MetaStatusMark: React.FC<{ status?: MetaMessageStatus | null; label?: string | null }> = ({ status, label }) => {
-  if (!status || status === "received") return null;
-  const title = label || status;
-  if (status === "failed") return <AlertCircle className="h-3.5 w-3.5 text-red-500" aria-label={title} />;
-  if (status === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-500" aria-label={title} />;
-  if (status === "delivered") return <CheckCheck className="h-3.5 w-3.5 text-slate-400" aria-label={title} />;
-  return <Check className="h-3.5 w-3.5 text-slate-400" aria-label={title} />;
-};
+import { MetaChatSummaryBar, MetaChatThread } from "@/components/events/workspace/MetaChatThread";
 
 /** "المكرمة / منال سلمي" → "م" (first letter of the actual name) */
 function initialOf(name?: string | null) {
@@ -77,13 +48,6 @@ const Avatar: React.FC<{ name?: string | null; size?: "sm" | "md" | "lg" }> = ({
 );
 
 const hasAttended = (v?: EventUserItem | null) => v?.scan === "yes";
-
-function formatTime(value?: string | null) {
-  if (!value) return "";
-  const d = new Date(value.includes("T") || value.endsWith("Z") ? value : value.replace(" ", "T"));
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-}
 
 function formatDateTime(value?: string | null) {
   if (!value) return "—";
@@ -147,7 +111,19 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
       }),
     enabled: Boolean(selectedVisitor?.mobile && phoneSettingId),
   });
-  const messages = chatQuery.data ?? [];
+  const messages = chatQuery.data?.messages ?? [];
+
+  // "تحديث القوالب": the backend re-fetches the templates from Meta (?refresh_templates=1)
+  const refreshTemplates = useMutation({
+    mutationFn: () =>
+      mediaService.getWattsChatMeta({ phone: selectedVisitor!.mobile, phone_numer_id: phoneSettingId, refreshTemplates: true }),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(chatKey, conversation);
+      if (conversation.templatesSynced === false) toast.error("تعذر جلب القوالب من ميتا حالياً");
+      else toast.success("تم تحديث القوالب من ميتا");
+    },
+    onError: (err) => toast.error(parseApiError(err, "تعذر تحديث القوالب").message),
+  });
 
   // keep the newest message in view (legacy WhatsApp-style chat)
   useEffect(() => {
@@ -279,6 +255,14 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
             )}
           </div>
 
+          {selectedVisitor && phoneSettingId && chatQuery.data && (
+            <MetaChatSummaryBar
+              conversation={chatQuery.data}
+              refreshing={refreshTemplates.isPending}
+              onRefreshTemplates={() => refreshTemplates.mutate()}
+            />
+          )}
+
           <div className="wa-wallpaper flex-1 overflow-y-auto p-4">
             {!selectedVisitor || !phoneSettingId ? (
               <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400 gap-2">
@@ -296,47 +280,8 @@ export const WhatsappMetaTab: React.FC<{ eventId: string; isCustom?: boolean }> 
                 <p className="text-sm text-slate-500 dark:text-slate-400">ابدأ المحادثة مع {selectedVisitor.name}</p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {messages.map((msg, i) => {
-                  const mine = Number(msg.is_sent_by_me) === 1;
-                  const stamp = msg.read_at || msg.delivered_at || msg.sent_at || msg.created_at;
-                  return (
-                    <div key={msg.id ?? i} className={cn("flex", mine ? "justify-start" : "justify-end")}>
-                      <div
-                        className={cn(
-                          "relative max-w-[80%] px-3 py-2 rounded-xl shadow-sm text-sm",
-                          mine
-                            ? "bg-[#d9fdd3] dark:bg-[#005c4b] text-slate-800 dark:text-slate-100 rounded-tr-none"
-                            : "bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-tl-none"
-                        )}
-                      >
-                        {msg.template_name && (
-                          <div className="mb-1.5 rounded-md bg-black/5 dark:bg-white/10 px-2 py-1 border-s-2 border-teal-500">
-                            <span className="flex items-center gap-1 text-[11px] font-bold text-teal-700 dark:text-teal-300">
-                              <Zap className="w-3 h-3" /> قالب رسالة
-                            </span>
-                            <span className="block text-xs font-bold">{decodeTemplate(msg.template_name)}</span>
-                          </div>
-                        )}
-                        {!(msg.message && TEMPLATE_LABELS[msg.message] && msg.template_name) && (
-                          <p className="leading-relaxed whitespace-pre-wrap break-words">
-                            {decodeTemplate(msg.message ?? undefined) || (msg.template_name ? "" : "📎 رسالة وسائط")}
-                          </p>
-                        )}
-                        {msg.status === "failed" && (msg.error_message || msg.error_code) && (
-                          <p className="mt-1 rounded-md bg-red-50 dark:bg-red-900/30 px-2 py-1 text-[11px] text-red-600 dark:text-red-300">
-                            {msg.error_code ? `#${msg.error_code} ` : ""}
-                            {msg.error_message}
-                          </p>
-                        )}
-                        <span className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500 dark:text-slate-300 tabular-nums" title={stamp ?? undefined}>
-                          {formatTime(stamp)}
-                          {mine && <MetaStatusMark status={msg.status} label={msg.status_ar} />}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div>
+                <MetaChatThread messages={messages} />
                 <div ref={messagesEndRef} />
               </div>
             )}

@@ -25,6 +25,20 @@ export type ReportBulkAction =
 
 export type ReportColumnSet = "users" | "webChat" | "remember" | "failed";
 
+/**
+ * Invitation-status filter of the report lists (?status=x, or ?status[]=x&status[]=y for several).
+ * "فشل" also covers failed-v2, which some backend send paths use.
+ */
+export const REPORT_STATUS_FILTERS: Array<{ key: string; label: string; values: string[] }> = [
+  { key: "hold", label: "انتظار", values: ["hold"] },
+  { key: "sent", label: "تم الإرسال", values: ["sent"] },
+  { key: "delivered", label: "تم التسليم", values: ["delivered"] },
+  { key: "read", label: "تمت القراءة", values: ["read"] },
+  { key: "attend", label: "تأكيد الحضور", values: ["attend"] },
+  { key: "not-attend", label: "اعتذار", values: ["not-attend"] },
+  { key: "failed", label: "فشل", values: ["failed", "failed-v2"] },
+];
+
 export interface ReportKindConfig {
   /** GET /admin/:path/:eventId?page&search */
   path: string;
@@ -40,6 +54,10 @@ export interface ReportKindConfig {
   columns: ReportColumnSet;
   /** hold-event-details sent custom messages without the old/new picker (→ new_send) */
   customFixedMode?: "new";
+  /** false: the list is already fixed to one status, so filtering by another would only empty it */
+  statusFilter?: false;
+  /** Status filters this list can never contain (the backend already excludes them) */
+  hiddenStatusFilters?: string[];
 }
 
 export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
@@ -74,6 +92,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     bulk: ["delete"],
     editMobile: true,
     columns: "users",
+    statusFilter: false, // status = not-attend
   },
   "hold-event-details": {
     path: "hold-event-details",
@@ -83,6 +102,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     editMobile: true,
     columns: "users",
     customFixedMode: "new",
+    statusFilter: false, // status = hold
   },
   "failed-event-details": {
     path: "failed-event-details",
@@ -92,6 +112,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     bulk: ["newFormat", "meta", "attendanceConfirm", "linkInvitation", "custom", "congratulation", "delete"],
     editMobile: true,
     columns: "users",
+    hiddenStatusFilters: ["not-attend"], // apologies are left out of this list
   },
   "qr-sent-event-details": {
     path: "qr-sent-event-details",
@@ -124,6 +145,7 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
     bulk: ["delete"],
     editMobile: true,
     columns: "users",
+    statusFilter: false, // status = attend
   },
   "confirmed-users-web-chat": {
     path: "confirmed-users-web-chat",
@@ -135,8 +157,10 @@ export const EVENT_REPORT_KINDS: Record<string, ReportKindConfig> = {
   faild_users: {
     path: "faild_users",
     listKey: "data",
+    exportPath: "excel-failed-users",
     bulk: ["failTemplate", "wedding"],
     columns: "failed",
+    statusFilter: false, // status = failed
   },
 };
 
@@ -191,8 +215,8 @@ export function failedSendError(log?: string | null): string {
 }
 
 export const EVENT_REPORTS_KEYS = {
-  list: (kind: string, eventId: string, page: number, search: string) =>
-    ["event-reports", kind, eventId, page, search] as const,
+  list: (kind: string, eventId: string, page: number, search: string, statuses: string[] = []) =>
+    ["event-reports", kind, eventId, page, search, statuses.join(",")] as const,
 };
 
 export const eventReportsService = {
@@ -200,10 +224,14 @@ export const eventReportsService = {
     cfg: ReportKindConfig,
     eventId: string,
     page: number,
-    search: string
+    search: string,
+    /** Invitation statuses to keep; empty = all (the backend's previous behaviour) */
+    statuses: string[] = []
   ): Promise<ReportListPage<ReportUser>> => {
+    const status = statuses.length === 1 ? statuses[0] : statuses.length > 1 ? statuses : undefined;
     const { data } = await api.get<{ Item?: { file?: string | null } }>(`/admin/${cfg.path}/${eventId}`, {
-      params: { page, search },
+      // several values go out as status[]=a&status[]=b
+      params: { page, search, ...(status ? { status } : {}) },
     });
     // Use the first key that is actually present in the response, in the legacy page's order.
     const body = (data ?? {}) as Record<string, unknown>;
@@ -212,8 +240,13 @@ export const eventReportsService = {
   },
 
   getExport: async (exportPath: string, eventId: string): Promise<ReportUser[]> => {
-    const { data } = await api.get<{ data?: ReportUser[] }>(`/admin/${exportPath}/${eventId}`);
-    return Array.isArray(data?.data) ? data.data : [];
+    const { data } = await api.get<unknown>(`/admin/${exportPath}/${eventId}`);
+    // { data: [...] } as the other exports; also a bare array or a paginator under data
+    const body = data as { data?: unknown } | unknown[] | null;
+    const rows = Array.isArray(body) ? body : body?.data;
+    if (Array.isArray(rows)) return rows as ReportUser[];
+    const nested = (rows as { data?: unknown } | null | undefined)?.data;
+    return Array.isArray(nested) ? (nested as ReportUser[]) : [];
   },
 
   getMessages: async (kind: EventMessageKind, eventId: string, page: number, search: string) => {
