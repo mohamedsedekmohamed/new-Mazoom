@@ -42,6 +42,9 @@ export type MediaType = "image" | "video" | "pdf";
 export type SendingMode = "old" | "new";
 export const sendingTypeValue = (mode: SendingMode) => (mode === "old" ? "old_send" : "new_send");
 
+/** Meta template of "التذكير بالصورة" (events/send-reminders) */
+export const IMAGE_REMINDER_TEMPLATE = "reminder";
+
 export interface SendEventUser extends EventUserItem {
   is_sent?: string;
   sent_from?: string | null;
@@ -183,10 +186,12 @@ export const sendEventsService = {
     params.forEach((v, i) => fd.append(`param${i + 1}`, v.trim()));
     return post("/admin/send-custom-media-message", fd);
   },
-  /** Kept for parity (the legacy bulk button was commented out): POST /admin/remember-users-to-event */
+  /**
+   * "تذكير" (date reminder): POST /admin/remember-users-to-event.
+   * Always the new sending (sending_type2 = new_send) — there is no old/new choice for reminders.
+   */
   sendReminder: (p: {
     eventId: string;
-    mode: SendingMode;
     message: string;
     date: string;
     time: string;
@@ -195,7 +200,7 @@ export const sendEventsService = {
     ids: number[];
   }) => {
     const fd = new FormData();
-    fd.append("sending_type2", sendingTypeValue(p.mode));
+    fd.append("sending_type2", sendingTypeValue("new"));
     fd.append("message2", p.message);
     fd.append("event_id", p.eventId);
     fd.append("date", p.date);
@@ -207,10 +212,10 @@ export const sendEventsService = {
   },
   /**
    * "التذكير بالصورة": schedules the image reminder for the given guests.
-   * POST /admin/events/send-reminders { event_users: [ids], reminder_at: "YYYY-MM-DD HH:mm:ss" }
+   * POST /admin/events/send-reminders { event_users: [ids], reminder_at: "YYYY-MM-DD HH:mm:ss", template_name: "reminder" }
    */
   sendImageReminders: (ids: number[], reminderAt: string) =>
-    post("/admin/events/send-reminders", { event_users: ids, reminder_at: reminderAt }),
+    post("/admin/events/send-reminders", { event_users: ids, reminder_at: reminderAt, template_name: IMAGE_REMINDER_TEMPLATE }),
   /** POST /admin/delete_selected_event_users (users[i][id]) */
   deleteUsers: (ids: Array<string | number>) => {
     const fd = new FormData();

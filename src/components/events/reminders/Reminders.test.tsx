@@ -54,9 +54,9 @@ const fillDateReminder = (d: HTMLElement) => {
   fireEvent.change(within(d).getByLabelText("التاريخ"), { target: { value: "2026-12-30" } });
   fireEvent.change(within(d).getByLabelText("الوقت"), { target: { value: "20:00" } });
 };
-/** Pick old/new design, try sending empty (must be refused), fill the form and send */
-const sendDateReminder = async (mode: "إرسال قديم" | "إرسال جديد", formTitle: string) => {
-  fireEvent.click(within(dialog("اختر نوع الإرسال")).getByRole("button", { name: mode }));
+/** No old/new choice: straight to the form; sending empty is refused, then fill and send */
+const sendDateReminder = async (formTitle: string) => {
+  expect(screen.queryByRole("heading", { name: "اختر نوع الإرسال" })).toBeNull();
   const form = dialog(formTitle);
   fireEvent.click(within(form).getByRole("button", { name: "إرسال (1)" }));
   expect(toast.error).toHaveBeenCalledWith("اكتب نص التذكير واختر التاريخ والوقت");
@@ -104,7 +104,7 @@ describe("إرسال الدعوات: both reminders", () => {
     await selectGuest();
     await choosePhone();
     fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
-    await sendDateReminder("إرسال جديد", "تذكير");
+    await sendDateReminder("تذكير");
     await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
   });
 
@@ -122,7 +122,7 @@ describe("إرسال الدعوات: both reminders", () => {
     fireEvent.click(screen.getByRole("button", { name: "التذكير بالصورة" }));
     scheduleImageReminder("2026-12-30T18:00");
     await waitFor(() =>
-      expect(posts).toEqual([{ url: "/admin/events/send-reminders", body: { event_users: [101], reminder_at: "2026-12-30 18:00:00" } }])
+      expect(posts).toEqual([{ url: "/admin/events/send-reminders", body: { event_users: [101], reminder_at: "2026-12-30 18:00:00", template_name: "reminder" } }])
     );
   });
 
@@ -133,8 +133,9 @@ describe("إرسال الدعوات: both reminders", () => {
     const menu = dialog("التحكم — نوف العنزان");
     expect(within(menu).getByRole("button", { name: /التذكير بالصورة/ })).toBeTruthy();
     fireEvent.click(within(menu).getByRole("button", { name: /^تذكير$/ }));
-    await sendDateReminder("إرسال قديم", "تذكير — نوف العنزان");
-    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: { ...REMEMBER_BODY, sending_type2: "old_send" } }]));
+    await sendDateReminder("تذكير — نوف العنزان");
+    // always the new sending
+    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
   });
 });
 
@@ -151,7 +152,7 @@ describe("report page (عدم التذكير): both reminders", () => {
     fireEvent.click(screen.getByRole("button", { name: "التذكير بالصورة" }));
     scheduleImageReminder("2026-12-31T09:30");
     await waitFor(() =>
-      expect(posts).toEqual([{ url: "/admin/events/send-reminders", body: { event_users: [101], reminder_at: "2026-12-31 09:30:00" } }])
+      expect(posts).toEqual([{ url: "/admin/events/send-reminders", body: { event_users: [101], reminder_at: "2026-12-31 09:30:00", template_name: "reminder" } }])
     );
   });
 
@@ -160,7 +161,7 @@ describe("report page (عدم التذكير): both reminders", () => {
     await selectGuest();
     await choosePhone();
     fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
-    await sendDateReminder("إرسال جديد", "رسالة تذكير");
+    await sendDateReminder("رسالة تذكير");
     await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
   });
 

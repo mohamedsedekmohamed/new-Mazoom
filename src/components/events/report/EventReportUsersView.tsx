@@ -64,9 +64,9 @@ const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
 type Dialog =
   | { kind: "confirm"; title: string; message: string; success: string; run: () => Promise<unknown> }
   | { kind: "pickType"; title: string; run: (t: MediaType) => Promise<unknown> }
-  | { kind: "pickMode"; then: "custom" | "congratulation" | "remember" }
+  | { kind: "pickMode"; then: "custom" | "congratulation" }
   | { kind: "custom"; mode: SendingMode }
-  | { kind: "remember"; mode: SendingMode }
+  | { kind: "remember" }
   | { kind: "imageReminder" }
   | { kind: "delete" };
 
@@ -442,7 +442,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
             </Button>
           )}
           {has("remember") && (
-            <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => open({ kind: "pickMode", then: "remember" })}>
+            <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => open({ kind: "remember" })}>
               تذكير
             </Button>
           )}
@@ -518,7 +518,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
                 disabled={run.isPending}
                 onClick={() => {
                   if (dialog.then === "custom") return setDialog({ kind: "custom", mode });
-                  if (dialog.then === "remember") return setDialog({ kind: "remember", mode });
                   if (!needPhone()) return;
                   exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, ids()), "تم إرسال التهنئة بنجاح");
                 }}
@@ -566,7 +565,6 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
                 () =>
                   sendEventsService.sendReminder({
                     eventId,
-                    mode: dialog.mode,
                     ...v,
                     phoneSettingId,
                     fileUrl: listQuery.data?.item?.file,

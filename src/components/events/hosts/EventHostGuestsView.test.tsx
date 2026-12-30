@@ -165,7 +165,7 @@ describe("host guests — row menu matches the event's send tab", () => {
     const reminder = await waitFor(() => dialogTitled(`التذكير بالصورة — ${GUEST.name}`));
     fireEvent.change(within(reminder).getByLabelText(/التاريخ والوقت|موعد/), { target: { value: "2027-01-05T19:30" } });
     fireEvent.click(within(reminder).getByRole("button", { name: /إرسال|جدولة|تأكيد/ }));
-    await waitFor(() => expect(calls.find((c) => c.url === "/admin/events/send-reminders")?.body).toEqual({ event_users: [77], reminder_at: "2027-01-05 19:30:00" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/admin/events/send-reminders")?.body).toEqual({ event_users: [77], reminder_at: "2027-01-05 19:30:00", template_name: "reminder" }));
   });
 
   it("scan employees only get QR and entry", async () => {
