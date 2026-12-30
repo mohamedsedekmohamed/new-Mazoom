@@ -88,7 +88,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/packages",
     label: { ar: "الباقات", en: "Packages" },
     keywords: ["باقات", "packages"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "catalog",
   },
   {
@@ -96,7 +96,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/pricing",
     label: { ar: "خطط الأسعار", en: "Pricing Plans" },
     keywords: ["اسعار", "خطط", "pricing"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "catalog",
   },
   {
@@ -163,7 +163,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/phone-setting",
     label: { ar: "إعدادات الهواتف", en: "Phone Settings" },
     keywords: ["هواتف", "واتساب", "phone", "whatsapp"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "config",
   },
   {
@@ -171,7 +171,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/payment-method",
     label: { ar: "طرق الدفع", en: "Payment Methods" },
     keywords: ["دفع", "payment"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "config",
   },
   {
@@ -187,7 +187,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/wallet-charges",
     label: { ar: "شحن المحفظة", en: "Wallet Charges" },
     keywords: ["محفظة", "شحن", "رصيد", "wallet", "charge", "balance"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "config",
   },
   {
