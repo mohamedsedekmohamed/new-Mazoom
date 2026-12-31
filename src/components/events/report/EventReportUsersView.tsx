@@ -30,7 +30,7 @@ import {
   type ReportKindConfig,
   type ReportUser,
 } from "@/services/eventReports.service";
-import { sendEventsService, type MediaType, type SendingMode } from "@/services/sendEvents.service";
+import { SEND_EVENTS_KEYS, sendEventsService, type MediaType, type SendingMode } from "@/services/sendEvents.service";
 import { parseApiError } from "@/utils/apiError";
 import { exportToExcel } from "@/utils/excelExport";
 import { cn } from "@/utils/helpers";
@@ -64,9 +64,9 @@ const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
 type Dialog =
   | { kind: "confirm"; title: string; message: string; success: string; run: () => Promise<unknown> }
   | { kind: "pickType"; title: string; run: (t: MediaType) => Promise<unknown> }
-  | { kind: "pickMode"; then: "custom" | "congratulation" }
+  | { kind: "pickMode"; then: "custom" | "congratulation" | "remember" }
   | { kind: "custom"; mode: SendingMode }
-  | { kind: "remember" }
+  | { kind: "remember"; mode: SendingMode }
   | { kind: "imageReminder" }
   | { kind: "delete" };
 
@@ -184,6 +184,21 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
     onError: (err) => toast.error(parseApiError(err, "حدث خطأ أثناء تنزيل الملف").message),
   });
 
+  /**
+   * The event's file for "تذكير" (file2), as the send tab sends it: this report's own Item.file, else the one from
+   * GET /admin/events/:id/send-events (these report endpoints may not return Item, which sent the reminder without it).
+   */
+  const reminderFile = async (): Promise<string | null> => {
+    const own = listQuery.data?.item?.file;
+    if (own) return own;
+    const filters = { page: 1 };
+    const sendPage = await queryClient.fetchQuery({
+      queryKey: SEND_EVENTS_KEYS.list(eventId, filters),
+      queryFn: () => sendEventsService.getList(eventId, filters),
+      staleTime: 60_000,
+    });
+    return sendPage.item?.file ?? null;
+  };
   const needPhone = () => {
     if (!phoneSettingId) {
       toast.error("من فضلك اختر رقم الإرسال");
@@ -442,7 +457,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
             </Button>
           )}
           {has("remember") && (
-            <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => open({ kind: "remember" })}>
+            <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => open({ kind: "pickMode", then: "remember" })}>
               تذكير
             </Button>
           )}
@@ -518,6 +533,7 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
                 disabled={run.isPending}
                 onClick={() => {
                   if (dialog.then === "custom") return setDialog({ kind: "custom", mode });
+                  if (dialog.then === "remember") return setDialog({ kind: "remember", mode });
                   if (!needPhone()) return;
                   exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, ids()), "تم إرسال التهنئة بنجاح");
                 }}
@@ -563,13 +579,16 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
               if (!needPhone()) return;
               exec(
                 () =>
-                  sendEventsService.sendReminder({
-                    eventId,
-                    ...v,
-                    phoneSettingId,
-                    fileUrl: listQuery.data?.item?.file,
-                    ids: ids(),
-                  }),
+                  reminderFile().then((fileUrl) =>
+                    sendEventsService.sendReminder({
+                      eventId,
+                      mode: dialog.mode,
+                      ...v,
+                      phoneSettingId,
+                      fileUrl,
+                      ids: ids(),
+                    })
+                  ),
                 "تم إرسال التذكير بنجاح"
               );
             }}

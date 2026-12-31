@@ -188,10 +188,11 @@ export const sendEventsService = {
   },
   /**
    * "تذكير" (date reminder): POST /admin/remember-users-to-event.
-   * Always the new sending (sending_type2 = new_send) — there is no old/new choice for reminders.
+   * sending_type2 = old_send / new_send — the user picks it before the form, as on the legacy page.
    */
   sendReminder: (p: {
     eventId: string;
+    mode: SendingMode;
     message: string;
     date: string;
     time: string;
@@ -200,7 +201,7 @@ export const sendEventsService = {
     ids: number[];
   }) => {
     const fd = new FormData();
-    fd.append("sending_type2", sendingTypeValue("new"));
+    fd.append("sending_type2", sendingTypeValue(p.mode));
     fd.append("message2", p.message);
     fd.append("event_id", p.eventId);
     fd.append("date", p.date);

@@ -17,6 +17,9 @@ const EVENT_FILE = "https://mazoom.online/images/events/card.png";
 const GUEST = { id: 101, name: "نوف العنزان", mobile: "966597560634", users_count: 2, status: "hold" };
 
 const posts: { url: string; body: unknown }[] = [];
+const gets: string[] = [];
+/** What the report endpoint returns as Item (some report endpoints don't send it) */
+let reportItem: { file?: string } | undefined = { file: EVENT_FILE };
 const formEntries = (body: unknown) => (body instanceof FormData ? Object.fromEntries([...body.entries()].map(([k, v]) => [k, String(v)])) : body);
 const originalAdapter = api.defaults.adapter;
 function backend() {
@@ -27,11 +30,12 @@ function backend() {
       posts.push({ url, body: typeof config.data === "string" ? JSON.parse(config.data) : formEntries(config.data) });
       return ok({ message: "" });
     }
+    gets.push(url);
     if (url === "/admin/events/phones_lists") return ok({ data: [{ id: 7, country_name: "السعودية", phone_numer_id: "1234", phone_number: "966500000000" }] });
     if (url === "/admin/phone_setting/lists") return ok({ items: [] });
     if (url === "/admin/events/event_lists") return ok({ employee: [], scan_employee: [] });
     if (url.endsWith("/send-events")) return ok({ Item: { file: EVENT_FILE, title: "حفل" }, event_users: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
-    if (url.startsWith("/admin/not_remeber_users/")) return ok({ Item: { file: EVENT_FILE }, not_remember_users: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
+    if (url.startsWith("/admin/not_remeber_users/")) return ok({ Item: reportItem, not_remember_users: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
     return ok({});
   };
 }
@@ -54,9 +58,9 @@ const fillDateReminder = (d: HTMLElement) => {
   fireEvent.change(within(d).getByLabelText("التاريخ"), { target: { value: "2026-12-30" } });
   fireEvent.change(within(d).getByLabelText("الوقت"), { target: { value: "20:00" } });
 };
-/** No old/new choice: straight to the form; sending empty is refused, then fill and send */
-const sendDateReminder = async (formTitle: string) => {
-  expect(screen.queryByRole("heading", { name: "اختر نوع الإرسال" })).toBeNull();
+/** Pick old/new design, try sending empty (must be refused), fill the form and send */
+const sendDateReminder = async (mode: "إرسال قديم" | "إرسال جديد", formTitle: string) => {
+  fireEvent.click(within(dialog("اختر نوع الإرسال")).getByRole("button", { name: mode }));
   const form = dialog(formTitle);
   fireEvent.click(within(form).getByRole("button", { name: "إرسال (1)" }));
   expect(toast.error).toHaveBeenCalledWith("اكتب نص التذكير واختر التاريخ والوقت");
@@ -82,6 +86,8 @@ const REMEMBER_BODY = {
 
 beforeEach(() => {
   posts.length = 0;
+  gets.length = 0;
+  reportItem = { file: EVENT_FILE };
   localStorage.clear();
   vi.mocked(toast.error).mockClear();
   backend();
@@ -104,7 +110,7 @@ describe("إرسال الدعوات: both reminders", () => {
     await selectGuest();
     await choosePhone();
     fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
-    await sendDateReminder("تذكير");
+    await sendDateReminder("إرسال جديد", "تذكير");
     await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
   });
 
@@ -133,9 +139,8 @@ describe("إرسال الدعوات: both reminders", () => {
     const menu = dialog("التحكم — نوف العنزان");
     expect(within(menu).getByRole("button", { name: /التذكير بالصورة/ })).toBeTruthy();
     fireEvent.click(within(menu).getByRole("button", { name: /^تذكير$/ }));
-    await sendDateReminder("تذكير — نوف العنزان");
-    // always the new sending
-    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
+    await sendDateReminder("إرسال قديم", "تذكير — نوف العنزان");
+    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: { ...REMEMBER_BODY, sending_type2: "old_send" } }]));
   });
 });
 
@@ -161,8 +166,30 @@ describe("report page (عدم التذكير): both reminders", () => {
     await selectGuest();
     await choosePhone();
     fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
-    await sendDateReminder("رسالة تذكير");
+    await sendDateReminder("إرسال جديد", "رسالة تذكير");
     await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
+  });
+
+  it("no Item.file in the report: still attaches the event's file, taken from send-events like the send tab", async () => {
+    reportItem = undefined;
+    renderReport();
+    await selectGuest();
+    await choosePhone();
+    fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
+    await sendDateReminder("إرسال جديد", "رسالة تذكير");
+    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
+    expect(REMEMBER_BODY.file2).toBe(EVENT_FILE);
+    expect(gets.some((u) => u === "/admin/events/522/send-events")).toBe(true);
+  });
+
+  it("uses the report's own Item.file when it has one (no extra request)", async () => {
+    renderReport();
+    await selectGuest();
+    await choosePhone();
+    fireEvent.click(screen.getByRole("button", { name: "تذكير" }));
+    await sendDateReminder("إرسال جديد", "رسالة تذكير");
+    await waitFor(() => expect(posts).toEqual([{ url: "/admin/remember-users-to-event", body: REMEMBER_BODY }]));
+    expect(gets.some((u) => u.endsWith("/send-events"))).toBe(false);
   });
 
   it("puts التذكير بالصورة wherever تذكير is", () => {

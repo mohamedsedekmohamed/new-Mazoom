@@ -65,12 +65,12 @@ type Dialog =
   | { kind: "edit"; row: SendEventUser }
   | { kind: "pickType"; title: string; run: (type: MediaType) => Promise<unknown> }
   /** ids/name: a reminder opened from one row's menu; without them the selected guests are used */
-  | { kind: "pickMode"; action: "custom" | "congratulation"; ids?: number[]; name?: string }
+  | { kind: "pickMode"; action: "custom" | "congratulation" | "remember"; ids?: number[]; name?: string }
   | { kind: "customMessage"; mode: SendingMode }
   | { kind: "customMedia" }
   | { kind: "delete" }
   | { kind: "imageReminder"; ids: number[]; name?: string; bulk?: boolean }
-  | { kind: "remember"; ids: number[]; name?: string; bulk?: boolean };
+  | { kind: "remember"; mode: SendingMode; ids: number[]; name?: string; bulk?: boolean };
 
 /**
  * Events "الدعوات" tab — port of legacy EventKuwait/Info/Events/KwSend.jsx.
@@ -345,7 +345,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
               <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} onClick={() => needPhone() && exec(() => sendEventsService.sendWedding(ids() as number[], phoneSettingId), "✅ تم إرسال رسالة الزفاف بنجاح", true)}>
                 💒 رسالة زفاف
               </Button>
-              <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "remember", ids: ids() as number[], bulk: true })}>
+              <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickMode", action: "remember" })}>
                 تذكير
               </Button>
               <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} onClick={() => setDialog({ kind: "imageReminder", ids: ids() as number[], bulk: true })}>
@@ -434,6 +434,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                 () =>
                   sendEventsService.sendReminder({
                     eventId,
+                    mode: dialog.mode,
                     ...v,
                     phoneSettingId,
                     // the legacy page attached the event's own file (Item.file)
@@ -458,6 +459,10 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                 disabled={run.isPending}
                 onClick={() => {
                   if (dialog.action === "custom") { setDialog({ kind: "customMessage", mode }); return; }
+                  if (dialog.action === "remember") {
+                    setDialog({ kind: "remember", mode, ids: dialog.ids ?? (ids() as number[]), name: dialog.name, bulk: !dialog.ids });
+                    return;
+                  }
                   if (!needPhone()) return;
                   exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, ids() as number[]), "تم إرسال التهنئة بنجاح ✅", true);
                 }}

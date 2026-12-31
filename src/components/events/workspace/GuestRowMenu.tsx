@@ -22,7 +22,7 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import { sendEventsService, type EventUserStatus, type MediaType, type SendEventUser } from "@/services/sendEvents.service";
+import { sendEventsService, type EventUserStatus, type MediaType, type SendEventUser, type SendingMode } from "@/services/sendEvents.service";
 import { parseApiError } from "@/utils/apiError";
 import { cn, safeExternalUrl } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
@@ -66,7 +66,8 @@ type RowDialog =
   | { kind: "personal"; row: SendEventUser; mode: "congrats" | "apologize" }
   | { kind: "status"; row: SendEventUser }
   | { kind: "pickType"; title: string; run: (type: MediaType) => Promise<unknown> }
-  | { kind: "remember"; row: SendEventUser }
+  | { kind: "pickMode"; row: SendEventUser }
+  | { kind: "remember"; row: SendEventUser; mode: SendingMode }
   | { kind: "imageReminder"; row: SendEventUser };
 
 export interface GuestRowMenuOptions {
@@ -168,7 +169,7 @@ export function useGuestRowMenu({ eventId, phoneSettingId, scanOnly = false, rem
             onClick: () => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, [row.id]) }),
           },
           { label: "الموقع", icon: <MapPin className="w-4 h-4" />, onClick: () => needPhone() && confirm("تأكيد الإرسال", "هل تريد إرسال موقع المناسبة؟", () => sendEventsService.sendLocation(row.id, phoneSettingId)) },
-          { label: "تذكير", icon: <Bell className="w-4 h-4" />, onClick: () => needPhone() && setDialog({ kind: "remember", row }) },
+          { label: "تذكير", icon: <Bell className="w-4 h-4" />, onClick: () => needPhone() && setDialog({ kind: "pickMode", row }) },
           { label: "التذكير بالصورة", icon: <BellRing className="w-4 h-4" />, onClick: () => setDialog({ kind: "imageReminder", row }) },
         ],
       },
@@ -329,6 +330,18 @@ export function useGuestRowMenu({ eventId, phoneSettingId, scanOnly = false, rem
         )}
       </Modal>
 
+      <Modal isOpen={dialog?.kind === "pickMode"} onClose={close} title="اختر نوع الإرسال" maxWidthClass="max-w-sm">
+        {dialog?.kind === "pickMode" && (
+          <div className="grid grid-cols-2 gap-2">
+            {(["old", "new"] as const).map((mode) => (
+              <Button key={mode} variant="outline" onClick={() => setDialog({ kind: "remember", row: dialog.row, mode })}>
+                {mode === "old" ? "إرسال قديم" : "إرسال جديد"}
+              </Button>
+            ))}
+          </div>
+        )}
+      </Modal>
+
       <Modal isOpen={dialog?.kind === "remember"} onClose={close} title={dialog?.kind === "remember" ? `تذكير — ${dialog.row.name}` : ""} maxWidthClass="max-w-lg">
         {dialog?.kind === "remember" && (
           <DateReminderForm
@@ -340,6 +353,7 @@ export function useGuestRowMenu({ eventId, phoneSettingId, scanOnly = false, rem
                 () =>
                   sendEventsService.sendReminder({
                     eventId,
+                    mode: dialog.mode,
                     ...v,
                     phoneSettingId,
                     fileUrl: reminderFileUrl,
