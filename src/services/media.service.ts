@@ -6,6 +6,7 @@ import type {
   CallType,
   ChatMessage,
   ChatMessagesPage,
+  ChatUserInfo,
   MemoryItem,
   PaginatedResponse,
 } from "@/types";
@@ -137,10 +138,10 @@ export const mediaService = {
    */
   getMessages: async (userId: string | number, page = 1, perPage = 50): Promise<ChatMessagesPage> => {
     const { data } = await api.get<{
-      data?: { messages?: { data?: ChatMessage[]; current_page?: number; last_page?: number } };
+      data?: { user?: ChatUserInfo | null; messages?: { data?: ChatMessage[]; current_page?: number; last_page?: number } };
     }>(`/api/admin/user_chat/messages/${userId}`, { params: { page, per_page: perPage } });
     const pg = data.data?.messages;
-    return { messages: pg?.data ?? [], currentPage: pg?.current_page ?? page, lastPage: pg?.last_page ?? 1 };
+    return { messages: pg?.data ?? [], currentPage: pg?.current_page ?? page, lastPage: pg?.last_page ?? 1, user: data.data?.user ?? null };
   },
 
   /** Latest messages: page 1 tells how many pages exist, then the last page is loaded */
@@ -150,8 +151,14 @@ export const mediaService = {
   },
 
   /** POST /api/admin/user_chat/send_message — FormData: user_id, client_msg_id, msg, images[], video, document, voice, reply_to_id */
-  sendMessage: async (formData: FormData): Promise<ChatMessage | undefined> => {
-    const { data } = await api.post<{ data?: ChatMessage }>("/api/admin/user_chat/send_message", formData);
+  sendMessage: async (formData: FormData, onUploadProgress?: (percent: number) => void): Promise<ChatMessage | undefined> => {
+    const { data } = await api.post<{ data?: ChatMessage }>("/api/admin/user_chat/send_message", formData, {
+      // images and videos can take longer than the client's default 30s: the legacy chat had no limit either
+      timeout: 0,
+      onUploadProgress: (e) => {
+        if (onUploadProgress && e.total) onUploadProgress(Math.round((e.loaded / e.total) * 100));
+      },
+    });
     return data.data;
   },
 

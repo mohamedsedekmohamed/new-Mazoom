@@ -28,7 +28,27 @@ import {
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
-import { WA_WEB_KEYS, normalizeWaPhone, waWebService, type WaMessage, type WaSendPayload, type WaSendType } from "@/services/waWeb.service";
+import {
+  WA_MAX_UPLOAD_MB,
+  WA_WEB_KEYS,
+  normalizeWaPhone,
+  waWebService,
+  type WaChat,
+  type WaMessage,
+  type WaSendPayload,
+  type WaSendType,
+  type WaSessionStatus,
+} from "@/services/waWeb.service";
+import {
+  applyWaStatusUpdates,
+  isForSession,
+  upsertWaChats,
+  upsertWaMessages,
+  type WaChatsUpsert,
+  type WaConnectionUpdate,
+  type WaMessagesUpdate,
+  type WaMessagesUpsert,
+} from "@/components/waweb/waRealtime";
 import { parseApiError } from "@/utils/apiError";
 import { cn, formatChatTime, formatFileSize, safeExternalUrl } from "@/utils/helpers";
 import { Badge } from "@/components/ui/Badge";
@@ -142,8 +162,10 @@ export const WhatsappWebView: React.FC = () => {
 
     void import("socket.io-client").then(({ io }) => {
       if (disposed) return;
-      const socket = io(ENV.WA_WEB_SOCKET_URL, { transports: ["websocket"] });
+      // Socket.IO v4 at /socket.io; polling is the fallback when websockets are blocked
+      const socket = io(ENV.WA_WEB_SOCKET_URL, { path: "/socket.io", transports: ["websocket", "polling"] });
       const refresh = (key: readonly unknown[]) => void queryClient.invalidateQueries({ queryKey: key });
+      const chatsKey = WA_WEB_KEYS.chats(selectedKey);
       socket.on("connect", () => {
         setSocketLive(true);
         socket.emit("join_session", selectedKey);
@@ -154,17 +176,50 @@ export const WhatsappWebView: React.FC = () => {
       });
       socket.on("disconnect", () => setSocketLive(false));
       socket.on("qr", () => refresh(WA_WEB_KEYS.status(selectedKey)));
-      socket.on("connection.update", () => {
+      // The events carry the data itself: it is written straight into the lists (no refetch),
+      // and only what the page doesn't hold yet is fetched.
+      socket.on("connection.update", (p?: WaConnectionUpdate) => {
+        if (p && !isForSession(p, selectedKey)) return;
+        if (p?.state) {
+          queryClient.setQueryData<WaSessionStatus>(WA_WEB_KEYS.status(selectedKey), (prev) => ({
+            ...prev,
+            data: { ...prev?.data, session_key: selectedKey, state: p.state!, phone: p.phone ?? prev?.data?.phone, name: p.name ?? prev?.data?.name },
+          }));
+        }
         refresh(WA_WEB_KEYS.status(selectedKey));
         refresh(WA_WEB_KEYS.sessions);
       });
-      socket.on("history.synced", () => refresh(WA_WEB_KEYS.chats(selectedKey)));
-      socket.on("chats.upsert", () => refresh(WA_WEB_KEYS.chats(selectedKey)));
-      socket.on("messages.upsert", () => {
-        refresh(WA_WEB_KEYS.chats(selectedKey));
-        refresh(["wa-web", "messages", selectedKey]);
+      socket.on("history.synced", () => refresh(chatsKey));
+      // Another session's events are ignored; an event without data falls back to reloading
+      socket.on("chats.upsert", (p?: WaChatsUpsert) => {
+        if (p && !isForSession(p, selectedKey)) return;
+        if (!p?.chats?.length) return void refresh(chatsKey);
+        if (!queryClient.getQueryData(chatsKey)) return void refresh(chatsKey);
+        queryClient.setQueryData<WaChat[]>(chatsKey, (prev) => upsertWaChats(prev ?? [], p.chats!));
       });
-      socket.on("messages.update", () => refresh(["wa-web", "messages", selectedKey]));
+      socket.on("messages.upsert", (p?: WaMessagesUpsert) => {
+        if (p && !isForSession(p, selectedKey)) return;
+        if (!p?.messages?.length) {
+          refresh(chatsKey);
+          refresh(["wa-web", "messages", selectedKey]);
+          return;
+        }
+        const byJid = new Map<string, WaMessage[]>();
+        p.messages.forEach((m) => m.jid && byJid.set(m.jid, [...(byJid.get(m.jid) ?? []), m]));
+        const knownChats = queryClient.getQueryData<WaChat[]>(chatsKey);
+        byJid.forEach((msgs, jid) => {
+          // only conversations already loaded; others load with their messages when opened
+          queryClient.setQueryData<WaMessage[]>(WA_WEB_KEYS.messages(selectedKey, jid), (prev) => (prev ? upsertWaMessages(prev, msgs) : prev));
+          if (!knownChats?.some((c) => c.jid === jid)) refresh(chatsKey);
+        });
+      });
+      socket.on("messages.update", (p?: WaMessagesUpdate) => {
+        if (p && !isForSession(p, selectedKey)) return;
+        if (!p?.updates?.length) return void refresh(["wa-web", "messages", selectedKey]);
+        queryClient.setQueriesData<WaMessage[]>({ queryKey: ["wa-web", "messages", selectedKey] }, (prev) =>
+          prev ? applyWaStatusUpdates(prev, p.updates) : prev
+        );
+      });
       socket.on("call", (payload: { id?: string; call_id?: string; from?: string; call_from?: string }) => {
         const id = payload.call_id ?? payload.id;
         const from = payload.call_from ?? payload.from;
@@ -242,6 +297,11 @@ export const WhatsappWebView: React.FC = () => {
 
   /** A picked or recorded file replaces the URL; the type follows the file and its name is pre-filled (editable) */
   const attachFile = useCallback((f: File) => {
+    if (f.size > WA_MAX_UPLOAD_MB * 1024 * 1024) {
+      toast.error(`حجم الملف أكبر من ${WA_MAX_UPLOAD_MB} ميجابايت، وهو الحد الأقصى للإرسال`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     setFile(f);
     setFileName(f.name);
     setMediaUrl("");
@@ -259,7 +319,14 @@ export const WhatsappWebView: React.FC = () => {
 
   const sendMutation = useMutation({
     mutationFn: (payload: WaSendPayload) => waWebService.sendMessage(selectedKey, payload, setUploadPct),
-    onSuccess: (_d, payload) => {
+    onSuccess: (sent, payload) => {
+      // The reply is the sent message (with media_url): shown at once; the socket's copy is merged by message_id
+      const jid = sent?.jid || activeJid;
+      if (sent?.message_id && jid) {
+        queryClient.setQueryData<WaMessage[]>(WA_WEB_KEYS.messages(selectedKey, jid), (prev) =>
+          prev ? upsertWaMessages(prev, [{ ...sent, id: sent.id ?? sent.message_id, from_me: sent.from_me ?? true }]) : prev
+        );
+      }
       // Voice notes have no caption, so any text typed before recording is kept
       if (payload.type !== "audio") setText("");
       setMediaUrl("");
@@ -269,8 +336,11 @@ export const WhatsappWebView: React.FC = () => {
       } else {
         setFileName("");
       }
-      void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.messages(selectedKey, activeJid ?? "") });
-      void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.chats(selectedKey) });
+      // Without the socket (or an older reply without the message) the lists are reloaded
+      if (!socketLive || !sent?.message_id) {
+        void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.messages(selectedKey, activeJid ?? "") });
+        void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.chats(selectedKey) });
+      }
     },
     onError: (err) => toast.error(parseApiError(err, "فشل إرسال الرسالة").message),
     onSettled: () => setUploadPct(null),
@@ -503,11 +573,13 @@ export const WhatsappWebView: React.FC = () => {
                       const media = safeExternalUrl(m.media_url);
                       const type = (m.message_type ?? "").toLowerCase();
                       const isAudio = AUDIO_MESSAGE_TYPES.has(type);
-                      const showBody = Boolean(m.body) && !((media || isAudio) && isMediaPlaceholder(m.body));
+                      const showBody =
+                        Boolean(m.body) && !((media || isAudio) && isMediaPlaceholder(m.body)) && !(media && type === "document");
                       return (
                         <div key={m.message_id ?? m.id} className={cn("flex", mine ? "justify-start" : "justify-end")}>
                           <div className={cn("max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm", mine ? "bg-primary text-white" : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100")}>
                             {media && type === "image" && <img src={media} alt="" className="mb-1.5 max-h-60 rounded-xl" />}
+                            {media && type === "sticker" && <img src={media} alt="ملصق" className="mb-1.5 h-32 w-32 object-contain" />}
                             {media && type === "video" && <video controls src={media} className="mb-1.5 max-h-60 rounded-xl" />}
                             {media && isAudio && <WaVoiceNote src={media} mine={mine} />}
                             {!media && isAudio && (
@@ -515,9 +587,11 @@ export const WhatsappWebView: React.FC = () => {
                                 <Mic className="h-4 w-4" /> رسالة صوتية غير متاحة
                               </p>
                             )}
-                            {media && type !== "image" && type !== "video" && !isAudio && (
-                              <a href={media} target="_blank" rel="noopener noreferrer" className="mb-1 block underline">
-                                📎 فتح المرفق
+                            {media && type !== "image" && type !== "sticker" && type !== "video" && !isAudio && (
+                              <a href={media} target="_blank" rel="noopener noreferrer" className="mb-1 flex items-center gap-1.5 underline">
+                                <FileText className="h-4 w-4 shrink-0" />
+                                {/* a document's body is its file name */}
+                                {type === "document" && m.body && !isMediaPlaceholder(m.body) ? m.body : "فتح المرفق"}
                               </a>
                             )}
                             {showBody && <p className="whitespace-pre-wrap break-words">{m.body}</p>}

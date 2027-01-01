@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { getEcho } from "@/lib/echo";
 import { mediaService } from "@/services/media.service";
-import type { CallType, ChatMessage } from "@/types";
+import type { CallType, ChatMessage, ChatUserInfo } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import { cn } from "@/utils/helpers";
 import { ChatMessageContent, formatFileSize } from "@/components/chat/ChatMessageContent";
@@ -47,8 +47,8 @@ interface Props {
   callDisabled?: boolean;
   /** extra header buttons (info, options menu...) */
   headerActions?: React.ReactNode;
-  /** content under the header (e.g. the host info card) */
-  topSlot?: React.ReactNode;
+  /** content under the header (e.g. the host info card); a function also gets the chat's user (payment info) once loaded */
+  topSlot?: React.ReactNode | ((user: ChatUserInfo | null) => React.ReactNode);
 }
 
 const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -103,6 +103,9 @@ const pickVoiceMime = () => {
 export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, callDisabled, headerActions, topSlot }) => {
   const userId = peer.id;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** data.user of the messages endpoint, kept with the id it belongs to so another host never shows it */
+  const [chatUser, setChatUser] = useState<{ forId: ChatPeer["id"]; user: ChatUserInfo | null } | null>(null);
+  const userInfo = chatUser?.forId === userId ? chatUser.user : null;
   const [loading, setLoading] = useState(true);
   const [oldestPage, setOldestPage] = useState(1);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -143,6 +146,7 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
       .then((page) => {
         if (cancelled) return;
         setMessages(page.messages);
+        setChatUser({ forId: userId, user: page.user ?? null });
         setOldestPage(page.currentPage);
         markRead();
         scrollToBottom("auto");
@@ -290,7 +294,18 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
     }
 
     try {
-      const sent = await mediaService.sendMessage(fd);
+      const hasFile = draft.images.length > 0 || Boolean(draft.video || draft.doc || draft.voice);
+      let lastPercent = -1;
+      const sent = await mediaService.sendMessage(
+        fd,
+        hasFile
+          ? (percent) => {
+              if (percent === lastPercent) return;
+              lastPercent = percent;
+              setMessages((prev) => prev.map((m) => (m.client_msg_id === clientMsgId && m.local_status === "sending" ? { ...m, upload_percent: percent } : m)));
+            }
+          : undefined
+      );
       if (sent) setMessages((prev) => upsert(prev.filter((m) => m.client_msg_id !== clientMsgId || m.id !== clientMsgId), { ...sent, client_msg_id: sent.client_msg_id ?? clientMsgId }));
       else setMessages((prev) => prev.map((m) => (m.client_msg_id === clientMsgId ? { ...m, local_status: undefined } : m)));
     } catch (err) {
@@ -421,7 +436,7 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
         </div>
       </div>
 
-      {topSlot}
+      {typeof topSlot === "function" ? topSlot(userInfo) : topSlot}
 
       {pinned.length > 0 && (
         <div className="flex items-center gap-2 border-b border-slate-200/70 dark:border-white/5 bg-white dark:bg-[#182229] px-4 py-2 text-xs text-slate-600 dark:text-[#d1d7db]">
@@ -480,7 +495,10 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
                             (m.local_status === "failed" ? (
                               <AlertCircle className="h-3.5 w-3.5 text-red-500" aria-label="فشل الإرسال" />
                             ) : m.local_status === "sending" ? (
-                              <Clock className="h-3 w-3" aria-label="جاري الإرسال" />
+                              <span className="inline-flex items-center gap-0.5">
+                                {m.upload_percent !== undefined && m.upload_percent < 100 && <span dir="ltr">{m.upload_percent}%</span>}
+                                <Clock className="h-3 w-3" aria-label="جاري الإرسال" />
+                              </span>
                             ) : m.is_user_read || m.delivery_status === "read" ? (
                               <CheckCheck className="h-4 w-4 text-[#53bdeb]" aria-label="تمت القراءة" />
                             ) : m.is_delivered ? (
@@ -658,7 +676,12 @@ export const HostChatPanel: React.FC<Props> = ({ peer, onBack, onStartCall, call
         )}
       </form>
 
-      <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={(e) => { setImages((p) => [...p, ...Array.from(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={(e) => {
+          // read the files before clearing the input: the state updater runs later, when the list is already empty
+          const picked = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (picked.length) setImages((p) => [...p, ...picked]);
+        }} />
       <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" hidden onChange={(e) => { setVideo(e.target.files?.[0] ?? null); e.target.value = ""; }} />
       <input ref={docInput} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.odt,.ods" hidden onChange={(e) => { setDoc(e.target.files?.[0] ?? null); e.target.value = ""; }} />
 

@@ -8,6 +8,7 @@ import {
   Bell,
   BellRing,
   CheckCircle2,
+  CheckSquare,
   FileSpreadsheet,
   Gift,
   Link2,
@@ -24,10 +25,13 @@ import { useCrossPageSelection } from "@/hooks/useCrossPageSelection";
 import { useDebounce } from "@/hooks/useDebounce";
 import { eventsService } from "@/services/events.service";
 import {
+  EVENT_USER_STATUSES,
   SEND_EVENTS_KEYS,
   SEND_STATUS_FILTERS,
   sendEventsService,
   validateCustomMediaFile,
+  type AllGuests,
+  type EventUserStatus,
   type MediaType,
   type QrSentFilter,
   type SendEventUser,
@@ -60,6 +64,16 @@ const YesNo: React.FC<{ value?: string | number | null }> = ({ value }) =>
   );
 
 /** All dialogs of the tab — one open at a time, like the legacy popups */
+/** Actions whose APIs don't take all=true: they stay on picked rows */
+const NOT_FOR_ALL = "غير متاح عند تحديد كل المدعوين، حدد المدعوين من الجدول";
+
+/** Shown in every dialog that will act on every guest, so a send to the whole event is never a surprise */
+const AllGuestsNote: React.FC<{ label: string }> = ({ label }) => (
+  <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-200">
+    سيتم التنفيذ على <b>{label}</b> في المناسبة.
+  </p>
+);
+
 type Dialog =
   | { kind: "confirm"; title: string; message: string; run: () => Promise<unknown> }
   | { kind: "edit"; row: SendEventUser }
@@ -70,7 +84,7 @@ type Dialog =
   | { kind: "customMedia" }
   | { kind: "delete" }
   | { kind: "imageReminder"; ids: number[]; name?: string; bulk?: boolean }
-  | { kind: "remember"; mode: SendingMode; ids: number[]; name?: string; bulk?: boolean };
+  | { kind: "remember"; mode: SendingMode; ids: number[]; name?: string; bulk?: boolean; all?: boolean };
 
 /**
  * Events "الدعوات" tab — port of legacy EventKuwait/Info/Events/KwSend.jsx.
@@ -109,7 +123,27 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
 
   const users = useMemo(() => listQuery.data?.data ?? [], [listQuery.data]);
   // Selection survives paging/search: bulk actions get every selected row, not just this page's
-  const { selectedIds, selectedRows: selectedUsers, onSelectionChange, clearSelection: resetSelection } = useCrossPageSelection(users);
+  const { selectedIds, selectedRows: selectedUsers, onSelectionChange, clearSelection } = useCrossPageSelection(users);
+
+  // ─── "كل المدعوين": bulk actions on every guest of the event (all=true + event_id [+ status]) ───
+  // The backend can only narrow by status, so it is offered only when the list shows exactly that:
+  // no search, no QR filter, and a status it knows (or none).
+  const [allGuests, setAllGuests] = useState(false);
+  const backendStatus = (EVENT_USER_STATUSES as readonly string[]).includes(status) ? (status as EventUserStatus) : undefined;
+  const totalGuests = listQuery.data?.meta?.total ?? users.length;
+  const canSelectAllGuests = !debounced.trim() && !qrSent && (status === "all" || Boolean(backendStatus)) && totalGuests > 0;
+  const allActive = allGuests && canSelectAllGuests;
+  const allTarget: AllGuests = { all: true, eventId, ...(backendStatus ? { status: backendStatus } : {}) };
+  const statusLabel = SEND_STATUS_FILTERS.find((o) => o.value === status)?.label;
+  /** e.g. "كل المدعوين (240)" or "كل المدعوين بحالة «تم التسليم» (35)" */
+  const allGuestsLabel = `كل المدعوين${backendStatus ? ` بحالة «${statusLabel}»` : ""} (${totalGuests})`;
+  const targetCount = allActive ? totalGuests : selectedIds.length;
+  const resetSelection = () => {
+    clearSelection();
+    setAllGuests(false);
+  };
+  /** A new filter means a new set of guests: "كل المدعوين" no longer applies */
+  const filtersChanged = () => setAllGuests(false);
 
   const close = () => {
     setDialog(null);
@@ -159,7 +193,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
     return true;
   };
   const needSelection = () => {
-    if (selectedUsers.length === 0) {
+    if (!allActive && selectedUsers.length === 0) {
       toast.error("لم يتم اختيار أي مستخدم");
       return false;
     }
@@ -280,19 +314,23 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
           />
           <Select
             label="حالة الدعوة"
+            name="status_filter"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as SendStatusFilter);
               setPage(1);
+              filtersChanged();
             }}
             options={SEND_STATUS_FILTERS}
           />
           <Select
             label="حالة QR"
+            name="qr_sent_filter"
             value={qrSent}
             onChange={(e) => {
               setQrSent(e.target.value as QrSentFilter);
               setPage(1);
+              filtersChanged();
             }}
             options={[
               { value: "", label: "الكل" },
@@ -302,33 +340,65 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
           />
           <Input
             label="بحث"
+            name="guest_search"
             placeholder="بحث بالاسم أو الجوال..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
+              filtersChanged();
             }}
           />
         </div>
 
+        {allActive ? (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200">
+            <CheckSquare className="h-4 w-4 shrink-0" />
+            <span>
+              تم تحديد <b>{allGuestsLabel}</b> في المناسبة، وليس هذه الصفحة فقط. الإرسال والحذف هيطبقوا عليهم كلهم.
+            </span>
+            <button type="button" onClick={resetSelection} className="ms-auto font-bold underline underline-offset-2 cursor-pointer">
+              إلغاء التحديد
+            </button>
+          </div>
+        ) : (
+          canSelectAllGuests &&
+          totalGuests > users.length && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+              {selectedIds.length > 0 && <span>تم تحديد {selectedIds.length}.</span>}
+              <button
+                type="button"
+                onClick={() => {
+                  clearSelection();
+                  setAllGuests(true);
+                }}
+                className="inline-flex items-center gap-1.5 font-bold text-primary hover:underline cursor-pointer"
+              >
+                <CheckSquare className="h-4 w-4" />
+                تحديد {allGuestsLabel}
+              </button>
+            </div>
+          )
+        )}
+
         <div className="flex flex-wrap gap-2">
-          {selectedIds.length > 0 && (
+          {(selectedIds.length > 0 || allActive) && (
             <>
               {!isScan && (
                 <>
-                  <Button size="sm" leftIcon={<Send className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickType", title: "إرسال بالتصميم القديم", run: (t) => sendEventsService.sendNewFormat(eventId, t, false, selectedUsers) })}>
-                    التصميم القديم ({selectedIds.length})
+                  <Button size="sm" leftIcon={<Send className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickType", title: "إرسال بالتصميم القديم", run: (t) => sendEventsService.sendNewFormat(eventId, t, false, allActive ? allTarget : selectedUsers) })}>
+                    التصميم القديم ({targetCount})
                   </Button>
-                  <Button size="sm" leftIcon={<Sparkles className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickType", title: "إرسال بالتصميم الجديد", run: (t) => sendEventsService.sendNewFormat(eventId, t, true, selectedUsers) })}>
+                  <Button size="sm" leftIcon={<Sparkles className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickType", title: "إرسال بالتصميم الجديد", run: (t) => sendEventsService.sendNewFormat(eventId, t, true, allActive ? allTarget : selectedUsers) })}>
                     التصميم الجديد
                   </Button>
-                  <Button size="sm" leftIcon={<Send className="w-4 h-4" />} onClick={() => needSelection() && sendAttendance(ids())}>
+                  <Button size="sm" leftIcon={<Send className="w-4 h-4" />} disabled={allActive} title={allActive ? NOT_FOR_ALL : undefined} onClick={() => needSelection() && sendAttendance(ids())}>
                     رسالة تأكيد
                   </Button>
-                  <Button size="sm" variant="secondary" leftIcon={<Send className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال Meta", run: (t) => sendEventsService.sendMeta(eventId, t, phoneSettingId, selectedUsers) })}>
+                  <Button size="sm" variant="secondary" leftIcon={<Send className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال Meta", run: (t) => sendEventsService.sendMeta(eventId, t, phoneSettingId, allActive ? allTarget : selectedUsers) })}>
                     إرسال Meta
                   </Button>
-                  <Button size="sm" variant="secondary" leftIcon={<Link2 className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, ids()) })}>
+                  <Button size="sm" variant="secondary" leftIcon={<Link2 className="w-4 h-4" />} disabled={allActive} title={allActive ? NOT_FOR_ALL : undefined} onClick={() => needPhone() && setDialog({ kind: "pickType", title: "إرسال دعوة بالرابط", run: (t) => sendEventsService.sendLinkInvitation(t, phoneSettingId, ids()) })}>
                     دعوة بالرابط
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<MessageSquare className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickMode", action: "custom" })}>
@@ -342,13 +412,13 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
               <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} onClick={() => setDialog({ kind: "pickMode", action: "congratulation" })}>
                 تهنئة
               </Button>
-              <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} onClick={() => needPhone() && exec(() => sendEventsService.sendWedding(ids() as number[], phoneSettingId), "✅ تم إرسال رسالة الزفاف بنجاح", true)}>
+              <Button size="sm" variant="secondary" leftIcon={<Gift className="w-4 h-4" />} disabled={allActive} title={allActive ? NOT_FOR_ALL : undefined} onClick={() => needPhone() && exec(() => sendEventsService.sendWedding(ids() as number[], phoneSettingId), "✅ تم إرسال رسالة الزفاف بنجاح", true)}>
                 💒 رسالة زفاف
               </Button>
               <Button size="sm" variant="secondary" leftIcon={<Bell className="w-4 h-4" />} onClick={() => needPhone() && setDialog({ kind: "pickMode", action: "remember" })}>
                 تذكير
               </Button>
-              <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} onClick={() => setDialog({ kind: "imageReminder", ids: ids() as number[], bulk: true })}>
+              <Button size="sm" variant="secondary" leftIcon={<BellRing className="w-4 h-4" />} disabled={allActive} title={allActive ? NOT_FOR_ALL : undefined} onClick={() => setDialog({ kind: "imageReminder", ids: ids() as number[], bulk: true })}>
                 التذكير بالصورة
               </Button>
               {!isScan && (
@@ -379,8 +449,16 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         isLoading={listQuery.isLoading || run.isPending}
         keyExtractor={(u) => u.id}
         selectable
-        selectedIds={selectedIds}
-        onSelectionChange={onSelectionChange}
+        // "كل المدعوين" shows this page as checked; changing a checkbox goes back to picking rows one by one
+        selectedIds={allActive ? users.map((u) => u.id) : selectedIds}
+        selectionLabel={allActive ? `تم تحديد ${allGuestsLabel}` : undefined}
+        onSelectionChange={(next) => {
+          if (allActive) {
+            setAllGuests(false);
+            clearSelection();
+          }
+          onSelectionChange(next);
+        }}
       />
 
       {/* ─── Dialogs ─── */}
@@ -399,7 +477,12 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
       </Modal>
 
       <Modal isOpen={dialog?.kind === "pickType"} onClose={close} title={dialog?.kind === "pickType" ? dialog.title : ""} maxWidthClass="max-w-sm">
-        {dialog?.kind === "pickType" && typeButtons((t) => exec(() => dialog.run(t), "تم الإرسال بنجاح ✅", true))}
+        {dialog?.kind === "pickType" && (
+          <div className="space-y-3">
+            {allActive && <AllGuestsNote label={allGuestsLabel} />}
+            {typeButtons((t) => exec(() => dialog.run(t), "تم الإرسال بنجاح ✅", true))}
+          </div>
+        )}
       </Modal>
 
       <Modal
@@ -424,9 +507,10 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
         title={dialog?.kind === "remember" ? `تذكير${dialog.name ? ` — ${dialog.name}` : ""}` : ""}
         maxWidthClass="max-w-lg"
       >
+        {dialog?.kind === "remember" && dialog.all && <div className="mb-3"><AllGuestsNote label={allGuestsLabel} /></div>}
         {dialog?.kind === "remember" && (
           <DateReminderForm
-            count={dialog.ids.length}
+            count={dialog.all ? totalGuests : dialog.ids.length}
             isPending={run.isPending}
             onSubmit={(v) => {
               if (!needPhone()) return;
@@ -439,7 +523,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                     phoneSettingId,
                     // the legacy page attached the event's own file (Item.file)
                     fileUrl: listQuery.data?.item?.file,
-                    ids: dialog.ids,
+                    ids: dialog.all ? allTarget : dialog.ids,
                   }),
                 "تم إرسال التذكير بنجاح ✅",
                 Boolean(dialog.bulk)
@@ -450,6 +534,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
       </Modal>
 
       <Modal isOpen={dialog?.kind === "pickMode"} onClose={close} title="اختر نوع الإرسال" maxWidthClass="max-w-sm">
+        {dialog?.kind === "pickMode" && !dialog.ids && allActive && <div className="mb-3"><AllGuestsNote label={allGuestsLabel} /></div>}
         {dialog?.kind === "pickMode" && (
           <div className="grid grid-cols-2 gap-2">
             {(["old", "new"] as const).map((mode) => (
@@ -460,11 +545,12 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                 onClick={() => {
                   if (dialog.action === "custom") { setDialog({ kind: "customMessage", mode }); return; }
                   if (dialog.action === "remember") {
-                    setDialog({ kind: "remember", mode, ids: dialog.ids ?? (ids() as number[]), name: dialog.name, bulk: !dialog.ids });
+                    // from a row's menu: that guest; from the toolbar: the selection, or every guest
+                    setDialog({ kind: "remember", mode, ids: dialog.ids ?? (ids() as number[]), name: dialog.name, bulk: !dialog.ids, all: !dialog.ids && allActive });
                     return;
                   }
                   if (!needPhone()) return;
-                  exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, ids() as number[]), "تم إرسال التهنئة بنجاح ✅", true);
+                  exec(() => sendEventsService.sendCongratulations(eventId, mode, phoneSettingId, allActive ? allTarget : (ids() as number[])), "تم إرسال التهنئة بنجاح ✅", true);
                 }}
               >
                 {mode === "old" ? "إرسال قديم" : "إرسال جديد"}
@@ -477,6 +563,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
       <Modal isOpen={dialog?.kind === "customMessage"} onClose={close} title="رسالة مخصصة" maxWidthClass="max-w-lg">
         {dialog?.kind === "customMessage" && (
           <div className="space-y-4">
+            {allActive && <AllGuestsNote label={allGuestsLabel} />}
             <Select label="نوع الملف" value={mediaType} onChange={(e) => setMediaType(e.target.value as MediaType)} options={MEDIA_TYPES} />
             <Textarea label="نص الرسالة" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
             <FileUploadField label="ملف جديد (اختياري — بدونه يُستخدم ملف المناسبة)" accept="image/*,video/*,application/pdf" file={file} onChange={setFile} maxSizeMB={20} />
@@ -487,13 +574,13 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                   if (!text.trim()) { toast.error("اكتب الرسالة"); return; }
                   if (!needPhone() || !needSelection()) return;
                   exec(
-                    () => sendEventsService.sendCustomMessage({ eventId, mode: dialog.mode, type: mediaType, phoneSettingId, message: text, file, users: selectedUsers }),
+                    () => sendEventsService.sendCustomMessage({ eventId, mode: dialog.mode, type: mediaType, phoneSettingId, message: text, file, users: allActive ? allTarget : selectedUsers }),
                     "تم إرسال الرسالة بنجاح ✅",
                     true
                   );
                 }}
               >
-                إرسال ({selectedIds.length})
+                إرسال ({targetCount})
               </Button>
             </div>
           </div>
@@ -503,6 +590,7 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
       <Modal isOpen={dialog?.kind === "customMedia"} onClose={close} title="عروض وخصومات (وسائط مخصصة)" maxWidthClass="max-w-lg">
         {dialog?.kind === "customMedia" && (
           <div className="space-y-4">
+            {allActive && <AllGuestsNote label={allGuestsLabel} />}
             <Select
               label="نوع الوسائط"
               value={mediaType}
@@ -537,10 +625,10 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
                   if (err) { toast.error(err); return; }
                   const empty = params.findIndex((p) => !p.trim());
                   if (empty >= 0) { toast.error(`حقل المعامل ${empty + 1} (param${empty + 1}) إلزامي ولا يمكن تركه فارغاً`); return; }
-                  exec(() => sendEventsService.sendCustomMedia(mediaType, file!, ids() as number[], params), "تم إرسال رسالة الوسائط المخصصة بنجاح ✅", true);
+                  exec(() => sendEventsService.sendCustomMedia(mediaType, file!, allActive ? allTarget : (ids() as number[]), params), "تم إرسال رسالة الوسائط المخصصة بنجاح ✅", true);
                 }}
               >
-                إرسال ({selectedIds.length})
+                إرسال ({targetCount})
               </Button>
             </div>
           </div>
@@ -564,10 +652,14 @@ export const SendBroadcastTab: React.FC<{ eventId: string }> = ({ eventId }) => 
 
       <DeleteModal
         isOpen={dialog?.kind === "delete"}
-        message={`هل تريد حذف ${selectedIds.length} مدعوين محددين؟`}
+        message={
+          allActive
+            ? `هل تريد حذف ${allGuestsLabel} في المناسبة نهائياً؟ لا يمكن التراجع عن ذلك.`
+            : `هل تريد حذف ${selectedIds.length} مدعوين محددين؟`
+        }
         isDeleting={run.isPending}
         onClose={close}
-        onConfirm={() => exec(() => sendEventsService.deleteUsers(selectedIds), "تم حذف المستخدمين بنجاح", true)}
+        onConfirm={() => exec(() => sendEventsService.deleteUsers(allActive ? allTarget : selectedIds), "تم حذف المستخدمين بنجاح", true)}
       />
     </div>
   );

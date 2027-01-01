@@ -53,16 +53,17 @@ const str = (v: unknown, fallback = "") =>
 /**
  * Port of legacy AddAllEvent.jsx / EditAllEvent.jsx — FormData.
  * Add: POST /admin/events/{type} for the picked send type.
- * Edit: POST /admin/events/{type}/:id for the event's own type, which can't change there;
- * an event with no type (not_available / empty) still goes to the old POST /admin/events/:id.
+ * Edit: POST /admin/events/{type}/:id while the event keeps its type. The type-scoped address forces the
+ * type, so a changed type (or an event without one: not_available / empty) goes to the old POST /admin/events/:id,
+ * which still accepts sending_type.
  */
 const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, defaultSendingType, initialEvent: e }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { role } = useAuth();
   const isEdit = mode === "edit";
-  /** The event's group, fixed once created; null on add and for events without one */
-  const lockedType = isEdit ? eventSendingType(e?.sending_type) : null;
+  /** The event's group as stored; null on add and for events without one */
+  const storedType = isEdit ? eventSendingType(e?.sending_type) : null;
   const showAssistant = role !== "employee";
 
   const [values, setValues] = useState({
@@ -138,7 +139,8 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, default
   const mutation = useMutation({
     mutationFn: async (fd: FormData) =>
       isEdit && eventId
-        ? eventsService.updateEvent(eventId, fd, lockedType)
+        ? // same type: its own section's address; changed type: the old address, the only one that accepts the change
+          eventsService.updateEvent(eventId, fd, storedType && values.sending_type === storedType ? storedType : null)
         : eventsService.createEvent(fd, eventSendingType(values.sending_type)),
     onSuccess: () => {
       toast.success(isEdit ? "تم التحديث بنجاح" : "تم حفظ المناسبة بنجاح");
@@ -280,8 +282,11 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, default
           onChange={(x) => set("sending_type")(x.target.value)}
           placeholder="اختر"
           required={!isEdit}
-          disabled={Boolean(lockedType)}
-          helperText={lockedType ? "لا يتغير بعد إنشاء المناسبة" : undefined}
+          helperText={
+            storedType && values.sending_type && values.sending_type !== storedType
+              ? "المناسبة هتتنقل لقسم النوع الجديد في صفحة المناسبات"
+              : undefined
+          }
           options={[
             { label: "إرسال ميتا", value: "old_send" },
             { label: "إرسال لينك", value: "new_send" },

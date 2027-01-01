@@ -14,7 +14,7 @@ import { EventReportUsersView } from "@/components/events/report/EventReportUser
 import { toApiDateTime } from "@/components/events/reminders/ReminderForms";
 
 const EVENT_FILE = "https://mazoom.online/images/events/card.png";
-const GUEST = { id: 101, name: "نوف العنزان", mobile: "966597560634", users_count: 2, status: "hold" };
+const GUEST = { id: 101, name: "نوف العنزان", mobile: "966597560634", users_count: 2, status: "hold", phone_number: "966500000000" };
 
 const posts: { url: string; body: unknown }[] = [];
 const gets: string[] = [];
@@ -36,6 +36,7 @@ function backend() {
     if (url === "/admin/events/event_lists") return ok({ employee: [], scan_employee: [] });
     if (url.endsWith("/send-events")) return ok({ Item: { file: EVENT_FILE, title: "حفل" }, event_users: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
     if (url.startsWith("/admin/not_remeber_users/")) return ok({ Item: reportItem, not_remember_users: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
+    if (url.startsWith("/admin/is_remember/")) return ok({ Item: reportItem, data: { data: [GUEST], current_page: 1, last_page: 1, total: 1, per_page: 15 } });
     return ok({});
   };
 }
@@ -146,6 +147,18 @@ describe("إرسال الدعوات: both reminders", () => {
 
 describe("report page (عدم التذكير): both reminders", () => {
   const renderReport = () => wrap(<EventReportUsersView eventId="522" cfg={EVENT_REPORT_KINDS.not_remeber_users!} label="عدم التذكير" />);
+
+  it("shows the sending number (phone_number) as رقم الإرسال, on both remember reports", async () => {
+    backend();
+    for (const kind of ["not_remeber_users", "is_remember"] as const) {
+      const { unmount } = wrap(<EventReportUsersView eventId="522" cfg={EVENT_REPORT_KINDS[kind]!} label={kind} />);
+      const header = await screen.findByRole("columnheader", { name: "رقم الإرسال" });
+      const row = (await screen.findByText("نوف العنزان")).closest("tr")!;
+      const col = [...header.parentElement!.children].indexOf(header);
+      expect(row.children[col]?.textContent).toContain("966500000000");
+      unmount();
+    }
+  });
 
   it("has the same two reminders as the send tab: تذكير and التذكير بالصورة", async () => {
     renderReport();

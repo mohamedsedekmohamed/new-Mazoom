@@ -284,6 +284,8 @@ export const EventReportUsersView: React.FC<{ eventId: string; cfg: ReportKindCo
     if (cfg.columns === "remember") {
       return [
         ...base,
+        // the number the invitation was sent from
+        { header: "رقم الإرسال", render: (r) => (r.phone_number ? <span dir="ltr">{r.phone_number}</span> : "-") },
         { header: "عدد المدعوين", render: (r) => r.users_count ?? 0 },
         { header: "الحالة", render: (r) => (r.scan === "yes" ? "تم الحضور" : "لم يتم الحضور") },
         { header: "موعد التذكير", render: (r) => r.remeber_at || r.remember_at || "-" },

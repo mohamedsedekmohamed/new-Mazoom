@@ -59,7 +59,12 @@ export interface WaMessage {
   media_url?: string | null;
   status?: WaMessageStatus;
   message_timestamp?: string;
+  /** seconds; socket events and send replies may carry this instead of message_timestamp */
+  timestamp?: number;
 }
+
+/** The backend's upload limit for messages/send (file) */
+export const WA_MAX_UPLOAD_MB = 25;
 
 export type WaSendType = "text" | "image" | "video" | "document" | "audio";
 
@@ -126,12 +131,13 @@ export const waWebService = {
     });
     return data.data ?? [];
   },
-  sendMessage: async (sessionKey: string, payload: WaSendPayload, onUploadProgress?: (percent: number) => void): Promise<void> => {
+  /** Returns the sent message (with media_url) when the backend sends it back */
+  sendMessage: async (sessionKey: string, payload: WaSendPayload, onUploadProgress?: (percent: number) => void): Promise<WaMessage | undefined> => {
     const url = `${base(sessionKey)}/messages/send`;
     const { file, ...fields } = payload;
     if (!file) {
-      await api.post(url, fields);
-      return;
+      const { data } = await api.post<{ data?: WaMessage }>(url, fields);
+      return data?.data;
     }
 
     const fd = new FormData();
@@ -139,13 +145,14 @@ export const waWebService = {
       if (value !== undefined && value !== "") fd.append(key, String(value));
     }
     fd.append("file", file, fields.file_name || (file instanceof File ? file.name : "file"));
-    await api.post(url, fd, {
-      // The backend has no size limit, so large uploads must not be cut at the client's default 30s timeout
+    const { data } = await api.post<{ data?: WaMessage }>(url, fd, {
+      // Uploads up to 25MB must not be cut at the client's default 30s timeout
       timeout: 0,
       onUploadProgress: (e) => {
         if (onUploadProgress && e.total) onUploadProgress(Math.round((e.loaded / e.total) * 100));
       },
     });
+    return data?.data;
   },
   rejectCall: async (sessionKey: string, callId: string, callFrom: string): Promise<void> => {
     await api.post(`${base(sessionKey)}/calls/reject`, { call_id: callId, call_from: callFrom });

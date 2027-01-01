@@ -45,12 +45,27 @@ export interface ChatMessage {
   time?: string;
   /** client-only optimistic state */
   local_status?: "sending" | "failed";
+  /** client-only: upload progress (0–100) of a message with a file while it is sending */
+  upload_percent?: number;
+}
+
+/** The other side of the chat, as GET user_chat/messages/{id} returns it (data.user) */
+export interface ChatUserInfo {
+  id: number;
+  name?: string;
+  mobile?: string;
+  email?: string | null;
+  /** "paid" | "not_paid" */
+  is_paid?: string | null;
+  /** "cash" | "key_net" */
+  payment_type?: string | null;
 }
 
 export interface ChatMessagesPage {
   messages: ChatMessage[];
   lastPage: number;
   currentPage: number;
+  user?: ChatUserInfo | null;
 }
 
 export interface ChatConversation {

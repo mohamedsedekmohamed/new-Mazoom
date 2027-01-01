@@ -29,6 +29,7 @@ import { ErrorFallback } from "@/components/ui/ErrorFallback";
 import { eventHostsHref } from "@/components/events/hosts/EventSubPage";
 import { Avatar, HeaderIcon, HostChatPanel } from "@/components/chat/HostChatPanel";
 import { useHostCalls } from "@/components/chat/useHostCalls";
+import type { ChatUserInfo } from "@/types";
 
 const fmtNum = (v?: number | string) => Number(v ?? 0).toLocaleString("en-US");
 const fmtDate = (v?: string) => v?.split("T")[0]?.split(" ")[0] ?? "-";
@@ -250,7 +251,7 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
                   </div>
                 </>
               }
-              topSlot={showInfo ? <HostInfoCard host={active} /> : null}
+              topSlot={showInfo ? (user) => <HostInfoCard host={active} payment={user} /> : null}
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-4 border-b-[6px] border-[#25d366] bg-[#f0f2f5] dark:bg-[#222e35] px-6 text-center">
@@ -293,21 +294,33 @@ export const EventHostsListView: React.FC<{ eventId: string }> = ({ eventId }) =
   );
 };
 
-/** Host details shown under the chat header (toggle with the info icon) */
-const HostInfoCard: React.FC<{ host: EventHost }> = ({ host }) => {
+const PAYMENT_TYPE_LABELS: Record<string, string> = { cash: "كاش", key_net: "كي نت" };
+const PAID_STATUS: Record<string, { label: string; className: string }> = {
+  paid: { label: "تم الدفع", className: "text-emerald-600 dark:text-emerald-400" },
+  not_paid: { label: "غير مدفوع", className: "text-red-600 dark:text-red-400" },
+};
+
+/**
+ * Host details shown under the chat header (toggle with the info icon).
+ * Payment status and type come with the chat's messages (data.user of user_chat/messages/{id}).
+ */
+const HostInfoCard: React.FC<{ host: EventHost; payment: ChatUserInfo | null }> = ({ host, payment }) => {
+  const paid = payment?.is_paid ? PAID_STATUS[payment.is_paid] : undefined;
   // legacy table: "المتاح" = balance, "الرصيد" = available
-  const items = [
+  const items: Array<{ label: string; value: React.ReactNode; ltr?: boolean; className?: string }> = [
+    { label: "حالة الدفع", value: paid?.label ?? (payment?.is_paid || "-"), className: paid?.className },
+    { label: "نوع الدفع", value: payment?.payment_type ? PAYMENT_TYPE_LABELS[payment.payment_type] ?? payment.payment_type : "-" },
     { label: "إجمالي الرصيد", value: fmtNum(host.available) },
     { label: "الرصيد المتاح", value: fmtNum(host.balance) },
     { label: "البريد الإلكتروني", value: host.email || "-", ltr: true },
     { label: "تاريخ الإنشاء", value: fmtDate(host.created_at) },
   ];
   return (
-    <div className="grid grid-cols-2 gap-2 border-b border-slate-200/70 dark:border-white/5 bg-white dark:bg-[#111b21] p-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 border-b border-slate-200/70 dark:border-white/5 bg-white dark:bg-[#111b21] p-3 md:grid-cols-3 2xl:grid-cols-6">
       {items.map((it) => (
         <div key={it.label} className="rounded-xl bg-[#f0f2f5] dark:bg-[#202c33] px-3 py-2">
           <p className="text-[11px] text-slate-500 dark:text-[#8696a0]">{it.label}</p>
-          <p className="truncate font-bold text-slate-900 dark:text-[#e9edef]" dir={it.ltr ? "ltr" : undefined}>
+          <p className={cn("truncate font-bold", it.className ?? "text-slate-900 dark:text-[#e9edef]")} dir={it.ltr ? "ltr" : undefined}>
             {it.value}
           </p>
         </div>

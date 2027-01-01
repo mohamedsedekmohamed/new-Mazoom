@@ -38,6 +38,8 @@ export interface DataTableProps<T> {
   selectedIds?: Array<string | number>;
   onSelectionChange?: (ids: Array<string | number>) => void;
   onBulkDelete?: () => void;
+  /** Replaces "تم تحديد N عنصر" when the selection is more than the checked rows (e.g. every guest of the event) */
+  selectionLabel?: string;
   /** Built-in "#" column numbered across pages ((page - 1) × page size + row). On by default. */
   showRowNumbers?: boolean;
 }
@@ -77,6 +79,7 @@ export function DataTable<T>({
   selectedIds = [],
   onSelectionChange,
   onBulkDelete,
+  selectionLabel,
   showRowNumbers = true,
 }: DataTableProps<T>) {
   // The row number is built in, so drop any page-defined "#" column to avoid showing it twice.
@@ -166,7 +169,7 @@ export function DataTable<T>({
     <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col">
       {selectable && selectedIds.length > 0 && onSelectionChange && (
         <div className="px-5 py-2.5 bg-primary/10 border-b border-primary/20 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-primary animate-fade-in">
-          <span>تم تحديد {selectedIds.length} عنصر</span>
+          <span>{selectionLabel ?? `تم تحديد ${selectedIds.length} عنصر`}</span>
           <div className="flex items-center gap-2">
             {onBulkDelete && (
               <button

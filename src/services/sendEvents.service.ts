@@ -74,6 +74,26 @@ type UserRef = { id: string | number; users_count?: number };
 const toUsersPayload = (users: UserRef[]) =>
   users.map((u) => ({ id: u.id, users_count: u.users_count ?? 1 }));
 
+/**
+ * Every guest of the event (all=true + event_id, optionally only one status) instead of a `users` list:
+ * the backend fetches them itself, with their users_count. Supported by the bulk sends and deletes below.
+ */
+export interface AllGuests {
+  all: true;
+  eventId: string | number;
+  status?: EventUserStatus;
+}
+export const isAllGuests = (target: unknown): target is AllGuests =>
+  typeof target === "object" && target !== null && !Array.isArray(target) && (target as AllGuests).all === true;
+/** JSON body part for every guest (these endpoints already carry event_id) */
+const allGuestsJson = (t: AllGuests) => ({ all: true, ...(t.status ? { status: t.status } : {}) });
+/** multipart body part for every guest (event_id is set by the caller when the endpoint has it anyway) */
+const appendAllGuests = (fd: FormData, t: AllGuests, withEventId: boolean) => {
+  fd.append("all", "1");
+  if (withEventId) fd.append("event_id", String(t.eventId));
+  if (t.status) fd.append("status", t.status);
+};
+
 /** Allowed values of change_status_event_users */
 export const EVENT_USER_STATUSES = ["hold", "sent", "delivered", "read", "attend", "not-attend", "failed"] as const;
 export type EventUserStatus = (typeof EVENT_USER_STATUSES)[number];
@@ -138,21 +158,32 @@ export const sendEventsService = {
 
   // ─── Bulk actions ────────────────────────────────────────────────────────
   /** "Meta" (old design): POST /admin/send_event_users */
-  sendMeta: (eventId: string, type: MediaType, phoneSettingId: string, users: UserRef[]) =>
-    post("/admin/send_event_users", { event_id: eventId, type, phone_setting_id: phoneSettingId, users: toUsersPayload(users) }),
+  sendMeta: (eventId: string, type: MediaType, phoneSettingId: string, users: UserRef[] | AllGuests) =>
+    post("/admin/send_event_users", {
+      event_id: eventId,
+      type,
+      phone_setting_id: phoneSettingId,
+      ...(isAllGuests(users) ? allGuestsJson(users) : { users: toUsersPayload(users) }),
+    }),
   /** old / new design: POST /admin/new-send-event-invitation */
-  sendNewFormat: (eventId: string, fileType: MediaType, newDesign: boolean, users: UserRef[]) =>
-    post("/admin/new-send-event-invitation", { event_id: eventId, file_type: fileType, new_design: newDesign, users: toUsersPayload(users) }),
+  sendNewFormat: (eventId: string, fileType: MediaType, newDesign: boolean, users: UserRef[] | AllGuests) =>
+    post("/admin/new-send-event-invitation", {
+      event_id: eventId,
+      file_type: fileType,
+      new_design: newDesign,
+      ...(isAllGuests(users) ? allGuestsJson(users) : { users: toUsersPayload(users) }),
+    }),
   sendLinkInvitation: (type: MediaType, phoneSettingId: string, ids: number[]) =>
     post("/admin/send-link-invitation", { event_user_id: ids, type, phone_setting_id: Number(phoneSettingId) }),
   sendWedding: (ids: number[], phoneSettingId: string) =>
     post("/admin/event_user/sendWedingMsg", { user_event_id: ids, phone_setting_id: parseInt(phoneSettingId, 10) }),
-  sendCongratulations: (eventId: string, mode: SendingMode, phoneSettingId: string, ids: number[]) => {
+  sendCongratulations: (eventId: string, mode: SendingMode, phoneSettingId: string, ids: number[] | AllGuests) => {
     const fd = new FormData();
     fd.append("sending_type", sendingTypeValue(mode));
     fd.append("event_id", eventId);
     fd.append("phone_setting_id", phoneSettingId);
-    ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
+    if (isAllGuests(ids)) appendAllGuests(fd, ids, false);
+    else ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
     return post("/admin/send-congratulation-messages", fd);
   },
   sendCustomMessage: (p: {
@@ -162,7 +193,7 @@ export const sendEventsService = {
     phoneSettingId: string;
     message: string;
     file?: File | null;
-    users: UserRef[];
+    users: UserRef[] | AllGuests;
   }) => {
     const fd = new FormData();
     fd.append("message", p.message);
@@ -171,18 +202,21 @@ export const sendEventsService = {
     fd.append("type", p.type);
     fd.append("phone_setting_id", p.phoneSettingId);
     if (p.file) fd.append("file", p.file);
-    p.users.forEach((u, i) => {
-      fd.append(`users[${i}][id]`, String(u.id));
-      fd.append(`users[${i}][users_count]`, String(u.users_count ?? 1));
-    });
+    if (isAllGuests(p.users)) appendAllGuests(fd, p.users, false);
+    else
+      p.users.forEach((u, i) => {
+        fd.append(`users[${i}][id]`, String(u.id));
+        fd.append(`users[${i}][users_count]`, String(u.users_count ?? 1));
+      });
     return post("/admin/send-custom-message", fd);
   },
-  /** "دعوة رسمية": POST /admin/send-custom-media-message (type, file, users[i], param1..5) */
-  sendCustomMedia: (type: MediaType, file: File, ids: number[], params: string[]) => {
+  /** "دعوة رسمية": POST /admin/send-custom-media-message (type, file, users[i] or all + event_id, param1..5) */
+  sendCustomMedia: (type: MediaType, file: File, ids: number[] | AllGuests, params: string[]) => {
     const fd = new FormData();
     fd.append("type", type);
     fd.append("file", file);
-    ids.forEach((id, i) => fd.append(`users[${i}]`, String(id)));
+    if (isAllGuests(ids)) appendAllGuests(fd, ids, true);
+    else ids.forEach((id, i) => fd.append(`users[${i}]`, String(id)));
     params.forEach((v, i) => fd.append(`param${i + 1}`, v.trim()));
     return post("/admin/send-custom-media-message", fd);
   },
@@ -198,7 +232,7 @@ export const sendEventsService = {
     time: string;
     phoneSettingId: string;
     fileUrl?: string | null;
-    ids: number[];
+    ids: number[] | AllGuests;
   }) => {
     const fd = new FormData();
     fd.append("sending_type2", sendingTypeValue(p.mode));
@@ -208,7 +242,8 @@ export const sendEventsService = {
     fd.append("time", p.time);
     fd.append("phone_setting_id", p.phoneSettingId);
     if (p.fileUrl) fd.append("file2", p.fileUrl);
-    p.ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
+    if (isAllGuests(p.ids)) appendAllGuests(fd, p.ids, false);
+    else p.ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
     return post("/admin/remember-users-to-event", fd);
   },
   /**
@@ -217,10 +252,11 @@ export const sendEventsService = {
    */
   sendImageReminders: (ids: number[], reminderAt: string) =>
     post("/admin/events/send-reminders", { event_users: ids, reminder_at: reminderAt, template_name: IMAGE_REMINDER_TEMPLATE }),
-  /** POST /admin/delete_selected_event_users (users[i][id]) */
-  deleteUsers: (ids: Array<string | number>) => {
+  /** POST /admin/delete_selected_event_users (users[i][id], or all + event_id: force-deletes every guest, or every one of a status) */
+  deleteUsers: (ids: Array<string | number> | AllGuests) => {
     const fd = new FormData();
-    ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
+    if (isAllGuests(ids)) appendAllGuests(fd, ids, true);
+    else ids.forEach((id, i) => fd.append(`users[${i}][id]`, String(id)));
     return post("/admin/delete_selected_event_users", fd);
   },
 };

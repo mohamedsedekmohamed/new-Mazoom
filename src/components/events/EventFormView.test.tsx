@@ -61,15 +61,26 @@ const sendingSelect = () => document.querySelector('select[name="sending_type"]'
 const submit = () => fireEvent.submit(document.querySelector("form")!);
 
 describe("event form on the sending_type addresses", () => {
-  it("edits an old_send event on /admin/events/old_send/:id and locks its send type", async () => {
+  it("edits an old_send event on /admin/events/old_send/:id while it keeps its type", async () => {
     stored = { id: 5, title: "حفل", user_id: 9, sending_type: "old_send" };
     renderForm({ mode: "edit", eventId: "5", backHref: "/dashboard/all-event" });
     await screen.findByDisplayValue("حفل");
     expect(sendingSelect().value).toBe("old_send");
-    expect(sendingSelect().disabled).toBe(true);
-    expect(screen.getByText("لا يتغير بعد إنشاء المناسبة")).toBeTruthy();
+    expect(sendingSelect().disabled).toBe(false);
+    expect(screen.queryByText("المناسبة هتتنقل لقسم النوع الجديد في صفحة المناسبات")).toBeNull();
     submit();
     await waitFor(() => expect(posts.map((p) => p.url)).toEqual(["/admin/events/old_send/5"]));
+  });
+
+  it("changes the send type through the old address, which accepts it", async () => {
+    stored = { id: 5, title: "حفل", user_id: 9, sending_type: "old_send" };
+    renderForm({ mode: "edit", eventId: "5", backHref: "/dashboard/all-event" });
+    await screen.findByDisplayValue("حفل");
+    fireEvent.change(sendingSelect(), { target: { value: "new_send" } });
+    expect(screen.getByText("المناسبة هتتنقل لقسم النوع الجديد في صفحة المناسبات")).toBeTruthy();
+    submit();
+    await waitFor(() => expect(posts.map((p) => p.url)).toEqual(["/admin/events/5"]));
+    expect(posts[0].data.get("sending_type")).toBe("new_send");
   });
 
   it("keeps the old address, and the type free, for an event without one", async () => {
