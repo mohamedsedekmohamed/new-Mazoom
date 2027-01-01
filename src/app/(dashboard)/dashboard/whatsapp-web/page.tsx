@@ -6,7 +6,7 @@ import { WhatsappWebView } from "@/components/waweb/WhatsappWebView";
 
 export default function WhatsappWebPage() {
   return (
-    <RoleGuard allowedRoles={["admin"]}>
+    <RoleGuard allowedRoles={["admin", "employee"]}>
       <div className="space-y-5">
         <div className="flex items-center gap-2.5 text-primary">
           <MessageCircle className="h-6 w-6" />

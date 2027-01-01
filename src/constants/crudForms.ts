@@ -1,4 +1,5 @@
 import { adminService } from "@/services/admin.service";
+import { mobileCodeOptions } from "@/lib/mobileCodeOptions";
 import type { CrudFormField, FormSelectOption } from "@/components/dashboard/CrudFormPage";
 
 const STATUS_ACTIVE_OPTIONS: FormSelectOption[] = [
@@ -8,10 +9,7 @@ const STATUS_ACTIVE_OPTIONS: FormSelectOption[] = [
 
 async function loadMobileCodeOptions(): Promise<FormSelectOption[]> {
   const res = await adminService.mobileCodes.list(1, "");
-  return res.data.map((c) => ({
-    label: `${c.ar_country_name || c.country_code || ""} (${c.code})`,
-    value: c.code,
-  }));
+  return mobileCodeOptions(res.data);
 }
 
 async function loadCurrencyOptions(): Promise<FormSelectOption[]> {

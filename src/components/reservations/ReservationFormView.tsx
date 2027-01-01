@@ -339,7 +339,7 @@ export const ReservationFormView: React.FC<{ id?: string }> = ({ id }) => {
   });
 
   return (
-    <RoleGuard allowedRoles={["admin"]}>
+    <RoleGuard allowedRoles={["admin", "employee"]}>
       <div className="w-full max-w-4xl mx-auto space-y-6">
         <BackHeader title={id ? "تعديل بيانات الحجز" : "إضافة حجز جديد"} backHref={BACK} />
         {!id ? (

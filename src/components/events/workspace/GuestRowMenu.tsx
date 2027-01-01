@@ -41,7 +41,7 @@ const MEDIA_TYPES: Array<{ value: MediaType; label: string }> = [
 
 export const USER_STATUS: Record<string, { label: string; className: string }> = {
   attend: { label: "تأكيد الحضور", className: "text-green-600" },
-  delivered: { label: "لم يتم التأكيد", className: "text-yellow-500" },
+  delivered: { label: "تم التسليم", className: "text-yellow-500" },
   read: { label: "قراءة", className: "text-blue-600" },
   "not-attend": { label: "لم يتم الحضور", className: "text-orange-600" },
   failed: { label: "فشل", className: "text-red-600" },

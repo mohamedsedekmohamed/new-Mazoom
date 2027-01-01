@@ -148,8 +148,9 @@ export const Select: React.FC<SelectProps> = ({
         {...rest}
       >
         {placeholder && <option value="">{placeholder}</option>}
-        {options.map((opt) => (
-          <option key={String(opt.value)} value={opt.value}>
+        {options.map((opt, i) => (
+          // the index keeps keys unique even if two options share a value
+          <option key={`${String(opt.value)}-${i}`} value={opt.value}>
             {opt.label}
           </option>
         ))}

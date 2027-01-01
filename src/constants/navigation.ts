@@ -100,15 +100,6 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     group: "catalog",
   },
   {
-    id: "reservations",
-    href: "/dashboard/reservation",
-    label: { ar: "الحجوزات", en: "Reservations" },
-    keywords: ["حجوزات", "reservations"],
-    // the reservation APIs are admin only
-    roles: ["admin"],
-    group: "catalog",
-  },
-  {
     id: "negotiations",
     href: "/dashboard/negotation",
     label: { ar: "المفاوضات", en: "Negotiations" },
@@ -124,6 +115,15 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     keywords: ["سجل", "مفاوضات", "history"],
     roles: ["admin", "employee"],
     requiresNegotiation: true,
+    group: "catalog",
+  },
+  {
+    id: "reservations",
+    href: "/dashboard/reservation",
+    label: { ar: "الحجوزات", en: "Reservations" },
+    keywords: ["حجوزات", "reservations"],
+    // employees too (needs the backend to allow them on the reservation APIs)
+    roles: ["admin", "employee"],
     group: "catalog",
   },
   {
@@ -147,7 +147,7 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/countries-event",
     label: { ar: "الدول", en: "Countries" },
     keywords: ["دول", "countries"],
-    roles: ["admin", "employee"],
+    roles: ["admin"], // hidden from employees
     group: "config",
   },
   {
@@ -179,7 +179,8 @@ export const DASHBOARD_NAV_ITEMS: DashboardNavItem[] = [
     href: "/dashboard/whatsapp-web",
     label: { ar: "واتساب ويب", en: "WhatsApp Web" },
     keywords: ["واتساب", "ويب", "qr", "whatsapp", "web", "محادثات"],
-    roles: ["admin"],
+    // employees too (needs the backend to allow them on /admin/wa_web/*)
+    roles: ["admin", "employee"],
     group: "config",
   },
   {

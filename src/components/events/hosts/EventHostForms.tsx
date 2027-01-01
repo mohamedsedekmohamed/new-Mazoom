@@ -13,6 +13,7 @@ import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { eventHostsHref } from "@/components/events/hosts/EventSubPage";
 import { SavingOverlay } from "@/components/ui/SavingOverlay";
+import { mobileCodeOptions } from "@/lib/mobileCodeOptions";
 
 const card = "bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 p-5 space-y-4";
 
@@ -54,7 +55,7 @@ export const AddEventHostForm: React.FC<{ eventId: string }> = ({ eventId }) => 
           onChange={set("mobile_code")}
           placeholder="اختر الكود"
           error={errors.mobile_code}
-          options={(codesQuery.data ?? []).map((c) => ({ value: c.code, label: `${c.ar_country_name ?? ""} (${c.code})` }))}
+          options={mobileCodeOptions(codesQuery.data)}
         />
         <Input label="رقم الهاتف" type="number" dir="ltr" value={form.mobile} onChange={set("mobile")} error={errors.mobile} />
         <Input label="عدد الدعوات" type="number" min={0} value={form.custom_invetaion} onChange={set("custom_invetaion")} error={errors.custom_invetaion} />

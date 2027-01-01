@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/context/AuthContext";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -25,6 +26,8 @@ const customerName = (r: ReservationItem) => r.user?.name || "-";
 const customerMobile = (r: ReservationItem) => r.user?.mobile || r.mobile || "";
 
 export default function ReservationsPage() {
+  const { role } = useAuth();
+  const isAdmin = role === "admin";
   // Filters shared by the financial report and the list (GET /admin/reservation and /admin/reservation/report)
   const [countryId, setCountryId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -81,13 +84,13 @@ export default function ReservationsPage() {
   };
 
   return (
-    // The reservation APIs are admin only (the backend answers 403 to other roles)
-    <RoleGuard allowedRoles={["admin"]}>
+    // Admins and employees (the backend's reservation APIs must allow employees too, else they answer 403)
+    <RoleGuard allowedRoles={["admin", "employee"]}>
       <GenericCrudView<ReservationItem>
         resourceKey="reservations"
         title="الحجوزات"
         icon={<CalendarCheck className="w-6 h-6" />}
-        allowedRoles={["admin"]}
+        allowedRoles={["admin", "employee"]}
         addHref="/dashboard/reservation/add"
         editHref={(r) => `/dashboard/reservation/edit/${r.id}`}
         filters={filters as Record<string, string>}
@@ -205,7 +208,8 @@ export default function ReservationsPage() {
           { header: "الموظف", accessorKey: "employee_name" },
           { header: "حالة الحجز", accessorKey: "status" },
         ]}
-        extraRowActions={(row) => (
+        // The two send buttons are admin only
+        extraRowActions={(row) => isAdmin && (
           <>
             <button
               type="button"

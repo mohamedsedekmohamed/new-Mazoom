@@ -20,9 +20,9 @@ export const THEME_COLOR_MAP: Record<ThemeColor, ThemeColorConfig> = {
 };
 
 export const FONT_SIZE_MAP: Record<FontSize, string> = {
-  small: "13px",
+  small: "14px",
   medium: "16px",
-  large: "19px",
+  large: "18px",
 };
 
 const STORAGE_KEYS = {

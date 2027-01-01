@@ -33,6 +33,7 @@ import { Input, Select } from "@/components/ui/Input";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Modal } from "@/components/ui/Modal";
 import { SavingOverlay } from "@/components/ui/SavingOverlay";
+import { mobileCodeOptions } from "@/lib/mobileCodeOptions";
 
 const hostsBase = (eventId: string) => `/dashboard/privateinvitations/${eventId}/event_host`;
 
@@ -308,7 +309,7 @@ export const AddEventHostView: React.FC<{ eventId: string }> = ({ eventId }) => 
           placeholder="اختر الكود"
           value={form.mobile_code}
           onChange={(e) => setForm({ ...form, mobile_code: e.target.value })}
-          options={(codesQuery.data ?? []).map((c) => ({ label: `${c.ar_country_name ?? ""} - ${c.code}`, value: c.code }))}
+          options={mobileCodeOptions(codesQuery.data, (names, code) => `${names} - ${code}`)}
         />
         <Input label="رقم الهاتف" type="number" required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} />
         <Input label="عدد الدعوات" type="number" required value={form.custom_invetaion} onChange={(e) => setForm({ ...form, custom_invetaion: e.target.value })} />
