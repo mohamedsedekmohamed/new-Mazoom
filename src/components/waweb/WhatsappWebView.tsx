@@ -166,6 +166,15 @@ export const WhatsappWebView: React.FC = () => {
       const socket = io(ENV.WA_WEB_SOCKET_URL, { path: "/socket.io", transports: ["websocket", "polling"] });
       const refresh = (key: readonly unknown[]) => void queryClient.invalidateQueries({ queryKey: key });
       const chatsKey = WA_WEB_KEYS.chats(selectedKey);
+      /** GET sessions/{key}/chats after new messages; a burst (e.g. history sync) makes one request */
+      let chatsTimer: ReturnType<typeof setTimeout> | null = null;
+      const refreshChatsSoon = () => {
+        if (chatsTimer) clearTimeout(chatsTimer);
+        chatsTimer = setTimeout(() => {
+          chatsTimer = null;
+          refresh(chatsKey);
+        }, 400);
+      };
       socket.on("connect", () => {
         setSocketLive(true);
         socket.emit("join_session", selectedKey);
@@ -199,18 +208,17 @@ export const WhatsappWebView: React.FC = () => {
       });
       socket.on("messages.upsert", (p?: WaMessagesUpsert) => {
         if (p && !isForSession(p, selectedKey)) return;
+        // Every new message reloads the chats list (last message, unread count, order)
+        refreshChatsSoon();
         if (!p?.messages?.length) {
-          refresh(chatsKey);
           refresh(["wa-web", "messages", selectedKey]);
           return;
         }
         const byJid = new Map<string, WaMessage[]>();
         p.messages.forEach((m) => m.jid && byJid.set(m.jid, [...(byJid.get(m.jid) ?? []), m]));
-        const knownChats = queryClient.getQueryData<WaChat[]>(chatsKey);
         byJid.forEach((msgs, jid) => {
           // only conversations already loaded; others load with their messages when opened
           queryClient.setQueryData<WaMessage[]>(WA_WEB_KEYS.messages(selectedKey, jid), (prev) => (prev ? upsertWaMessages(prev, msgs) : prev));
-          if (!knownChats?.some((c) => c.jid === jid)) refresh(chatsKey);
         });
       });
       socket.on("messages.update", (p?: WaMessagesUpdate) => {
@@ -226,6 +234,7 @@ export const WhatsappWebView: React.FC = () => {
         if (id && from) setIncomingCall({ id, from: from.split("@")[0] ?? from });
       });
       cleanup = () => {
+        if (chatsTimer) clearTimeout(chatsTimer);
         socket.disconnect();
         setSocketLive(false);
       };

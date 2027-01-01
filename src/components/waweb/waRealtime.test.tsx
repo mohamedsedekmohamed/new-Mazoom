@@ -124,7 +124,9 @@ describe("wa web page over the socket", () => {
       expect(qc.getQueryData<Array<{ message_id?: string; status?: string }>>(["wa-web", "messages", "sed", JID])?.find((m) => m.message_id === "3EB0")?.status).toBe("read")
     );
 
-    // none of this needed a request
-    expect(gets.length).toBe(before);
+    // the messages themselves needed no request; the new ones reload the chats list, once for the burst
+    await waitFor(() => expect(gets.slice(before)).toEqual(["/admin/wa_web/sessions/sed/chats"]));
+    await new Promise((res) => setTimeout(res, 600));
+    expect(gets.slice(before)).toEqual(["/admin/wa_web/sessions/sed/chats"]);
   });
 });
