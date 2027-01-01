@@ -21,7 +21,19 @@ export interface WaSessionStatus {
     phone?: string | null;
     name?: string | null;
     qr_base64?: string | null;
+    /** 8-character code typed in WhatsApp → Linked devices → Link with phone number instead */
+    pairing_code?: string | null;
   };
+}
+
+/**
+ * The number WhatsApp links with: country code and digits only, no + or spaces (201034433148).
+ * Returns null when it isn't 8–30 digits (the backend's own check).
+ */
+export function normalizeWaPhone(input: string): string | null {
+  let digits = input.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  return digits.length >= 8 && digits.length <= 30 ? digits : null;
 }
 
 export interface WaChat {
@@ -79,16 +91,30 @@ export const waWebService = {
     const { data } = await api.get<{ data?: WaSession[] }>("/admin/wa_web/sessions");
     return data.data ?? [];
   },
-  /** session_key: alpha_dash, max 100 */
-  startSession: async (sessionKey: string): Promise<void> => {
-    await api.post("/admin/wa_web/sessions/start", { session_key: sessionKey });
+  /** session_key: alpha_dash, max 100. With a phone the reply already carries data.pairing_code; without one the QR is prepared */
+  startSession: async (sessionKey: string, phone?: string): Promise<WaSessionStatus> => {
+    const { data } = await api.post<WaSessionStatus>("/admin/wa_web/sessions/start", {
+      session_key: sessionKey,
+      ...(phone ? { phone } : {}),
+    });
+    return data ?? {};
+  },
+  /** POST sessions/{key}/pairing-code { phone } → data.pairing_code (starts the session first if needed) */
+  requestPairingCode: async (sessionKey: string, phone: string): Promise<string | null> => {
+    const { data } = await api.post<WaSessionStatus>(`${base(sessionKey)}/pairing-code`, { phone });
+    return data?.data?.pairing_code ?? null;
   },
   getStatus: async (sessionKey: string): Promise<WaSessionStatus> => {
     const { data } = await api.get<WaSessionStatus>(`${base(sessionKey)}/status`);
     return data;
   },
+  /** Unlinks the device and deletes the session's auth files on the server; the session, its chats and messages stay (disconnected) */
   logout: async (sessionKey: string): Promise<void> => {
     await api.post(`${base(sessionKey)}/logout`, {});
+  },
+  /** DELETE sessions/{key}: removes the session itself from the list */
+  deleteSession: async (sessionKey: string): Promise<void> => {
+    await api.delete(base(sessionKey));
   },
   getChats: async (sessionKey: string): Promise<WaChat[]> => {
     const { data } = await api.get<{ data?: WaChat[] }>(`${base(sessionKey)}/chats`);

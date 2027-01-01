@@ -14,5 +14,6 @@ export function useLandingSurfaceIsolation(): void {
     root.style.removeProperty("--color-primary");
     root.style.removeProperty("--color-primary-dark");
     root.style.setProperty("--font-size-base", "16px");
+    root.style.removeProperty("--font-app");
   }, []);
 }

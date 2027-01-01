@@ -22,6 +22,7 @@ import {
   Trash2,
   UserCheck,
   Video,
+  X,
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useAuth } from "@/context/AuthContext";
@@ -29,7 +30,15 @@ import { useLocale } from "@/context/LocaleContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usePagination } from "@/hooks/usePagination";
 import { usePersistentState } from "@/hooks/usePersistentState";
-import { EVENTS_KEYS, eventsService, type EventScope } from "@/services/events.service";
+import {
+  EVENTS_KEYS,
+  EVENT_SENDING_TYPES,
+  EVENT_SENDING_TYPE_LABELS,
+  eventSendingType,
+  eventsService,
+  type EventScope,
+  type EventSendingType,
+} from "@/services/events.service";
 import type { EventItem, EventStatusTab } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import { getUserDisplayName } from "@/utils/apiResponse";
@@ -49,6 +58,11 @@ interface EventListViewProps {
 }
 
 const EVENT_TABS = ["upcoming", "current", "expired", "support", "deleted"] as const;
+
+/** One section per send type (each on its own /admin/events/{type}/... addresses), plus every event on the old addresses */
+type SendingTab = EventSendingType | "all";
+const SENDING_TABS: readonly SendingTab[] = [...EVENT_SENDING_TYPES, "all"];
+const SENDING_TAB_LABELS: Record<SendingTab, string> = { ...EVENT_SENDING_TYPE_LABELS, all: "الكل" };
 
 type MediaKind = "image" | "video" | "pdf" | "file";
 interface EventMedia {
@@ -134,9 +148,18 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const showSupportTab = role === "employee";
   const activeTab: EventStatusTab =
     storedTab === "support" && !showSupportTab ? "upcoming" : storedTab;
+  const [sendingTab, setSendingTab] = usePersistentState<SendingTab>(
+    "eventSendingTab",
+    "new_send",
+    (v): v is SendingTab => (SENDING_TABS as readonly string[]).includes(v)
+  );
+  /** The listed group; null = every event through the old addresses */
+  const listType: EventSendingType | null = sendingTab === "all" ? null : sendingTab;
+  /** A row's actions go to its own group's addresses; events without a group (not_available / empty) keep the old ones */
+  const rowType = (row: EventItem): EventSendingType | null => eventSendingType(row.sending_type) ?? listType;
   const [countryId, setCountryId] = useState<string>("");
   const [assistantId, setAssistantId] = useState<string>("");
-  const [scanAssistantId, setScanAssistantId] = useState<string>("");
+  const [eventDate, setEventDate] = useState<string>("");
   const [deleteTarget, setDeleteTarget] = useState<EventItem | null>(null);
   const [selectedIds, setSelectedIds] = useState<Array<string | number>>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -166,27 +189,28 @@ export const EventListView: React.FC<EventListViewProps> = ({
     queryFn: () => eventsService.getEmployeesFilterList(),
   });
   const employees = employeesQuery.data?.employees ?? [];
-  const scanEmployees = employeesQuery.data?.scanEmployees ?? [];
 
   const eventsQuery = useQuery({
     queryKey: EVENTS_KEYS.list({
       scope,
       tab: activeTab,
+      sendingType: listType,
       page,
       search: debouncedSearch,
       countryId,
       assistantId,
-      scanAssistantId,
+      date: eventDate,
     }),
     queryFn: () =>
       eventsService.getEvents({
         scope,
         tab: activeTab,
+        sendingType: listType,
         page,
         search: debouncedSearch,
         countryId,
         assistantId,
-        scanAssistantId,
+        date: eventDate,
       }),
   });
 
@@ -206,8 +230,8 @@ export const EventListView: React.FC<EventListViewProps> = ({
     );
 
   const deleteMutation = useMutation({
-    mutationFn: (id: number) => eventsService.deleteEvent(id, activeTab === "deleted"),
-    onSuccess: (_d, deletedId) => {
+    mutationFn: (row: EventItem) => eventsService.deleteEvent(row.id, activeTab === "deleted", rowType(row)),
+    onSuccess: (_d, { id: deletedId }) => {
       toast.success(t.common.deletedSuccess);
       setDeleteTarget(null);
       setSelectedIds((prev) => prev.filter((item) => String(item) !== String(deletedId)));
@@ -218,7 +242,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
 
   const bulkDeleteMutation = useMutation({
     mutationFn: (ids: Array<string | number>) =>
-      eventsService.deleteSelectedEvents(ids, activeTab === "deleted"),
+      eventsService.deleteSelectedEvents(ids, activeTab === "deleted", listType),
     onSuccess: () => {
       toast.success("تم حذف العناصر المحددة بنجاح");
       setBulkDeleteOpen(false);
@@ -232,13 +256,15 @@ export const EventListView: React.FC<EventListViewProps> = ({
     mutationFn: async ({
       id,
       action,
+      type,
     }: {
       id: number;
       action: "to_current" | "close" | "restore";
+      type: EventSendingType | null;
     }) => {
-      if (action === "to_current") return eventsService.moveToCurrentEvent(id);
-      if (action === "close") return eventsService.closeEvent(id);
-      return eventsService.restoreEvent(id);
+      if (action === "to_current") return eventsService.moveToCurrentEvent(id, type);
+      if (action === "close") return eventsService.closeEvent(id, type);
+      return eventsService.restoreEvent(id, type);
     },
     onSuccess: () => {
       toast.success("تم تحديث حالة المناسبة بنجاح");
@@ -290,6 +316,22 @@ export const EventListView: React.FC<EventListViewProps> = ({
           </Link>
         ),
     },
+    // "الكل" mixes both groups (and events with none), so it says which one each row is
+    ...(sendingTab === "all"
+      ? [
+          {
+            header: "القسم",
+            render: (row: EventItem) => {
+              const type = eventSendingType(row.sending_type);
+              return type ? (
+                <Badge variant={type === "new_send" ? "primary" : "success"}>{EVENT_SENDING_TYPE_LABELS[type]}</Badge>
+              ) : (
+                <span className="text-xs text-slate-400">غير محدد</span>
+              );
+            },
+          },
+        ]
+      : []),
     { header: "العميل", render: (row) => getUserDisplayName(row.user) },
     { header: "الموقع", render: (row) => row.address || "-" },
     {
@@ -411,7 +453,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
               type="button"
               disabled={statusTransitionMutation.isPending}
               onClick={() =>
-                statusTransitionMutation.mutate({ id: row.id, action: "to_current" })
+                statusTransitionMutation.mutate({ id: row.id, action: "to_current", type: rowType(row) })
               }
               className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-primary hover:text-white transition-colors cursor-pointer disabled:opacity-50"
               title="تحويل إلى المناسبات الحالية"
@@ -425,7 +467,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
               type="button"
               disabled={statusTransitionMutation.isPending}
               onClick={() =>
-                statusTransitionMutation.mutate({ id: row.id, action: "close" })
+                statusTransitionMutation.mutate({ id: row.id, action: "close", type: rowType(row) })
               }
               className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-amber-600 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
               title="إغلاق المناسبة (منتهية)"
@@ -439,7 +481,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
               type="button"
               disabled={statusTransitionMutation.isPending}
               onClick={() =>
-                statusTransitionMutation.mutate({ id: row.id, action: "restore" })
+                statusTransitionMutation.mutate({ id: row.id, action: "restore", type: rowType(row) })
               }
               className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
               title="إعادة فتح / استرجاع"
@@ -466,7 +508,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const handleExport = () => {
     exportToExcel({
       data: rows,
-      fileName: `events-${scope}-${activeTab}`,
+      fileName: `events-${scope}-${sendingTab}-${activeTab}`,
       columns: [
         { header: "ID", accessor: (r) => r.id },
         { header: "العنوان", accessor: (r) => r.title },
@@ -487,7 +529,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
         search={search}
         onSearchChange={setSearch}
         onRefresh={() => void eventsQuery.refetch()}
-        addLink={canModify ? `${basePath}/add` : undefined}
+        addLink={canModify ? (listType ? `${basePath}/add?sending_type=${listType}` : `${basePath}/add`) : undefined}
         addText={t.events.addEvent}
         selectedCount={allowSelection ? selectedIds.length : 0}
         onBulkDelete={allowSelection ? () => setBulkDeleteOpen(true) : undefined}
@@ -504,7 +546,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
                 ))}
               </select>
             )}
-            {/* Same icons as the row actions: UserCheck = company employee, QrCode = door employee, since a picked name alone doesn't say which list it's from */}
+            {/* UserCheck = company employee, as in the row actions, since a picked name alone doesn't say which list it's from */}
             {employees.length > 0 && (
               <span className="relative inline-flex items-center" title="موظف الشركة">
                 <UserCheck aria-hidden className="pointer-events-none absolute start-3 h-4 w-4 text-slate-400" />
@@ -518,22 +560,65 @@ export const EventListView: React.FC<EventListViewProps> = ({
                 </select>
               </span>
             )}
-            {scanEmployees.length > 0 && (
-              <span className="relative inline-flex items-center" title="موظف دخول المناسبة">
-                <QrCode aria-hidden className="pointer-events-none absolute start-3 h-4 w-4 text-slate-400" />
-                <select value={scanAssistantId} onChange={changeFilter(setScanAssistantId)} aria-label="تصفية حسب موظف دخول المناسبة" className={cn(filterSelectClass(Boolean(scanAssistantId)), "ps-9")}>
-                  <option value="">كل موظفي الدخول</option>
-                  {scanEmployees.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1" title="تاريخ المناسبة">
+              <input
+                type="date"
+                value={eventDate}
+                onChange={(e) => {
+                  setEventDate(e.target.value);
+                  setPage(1);
+                  setSelectedIds([]);
+                }}
+                aria-label="تصفية حسب تاريخ المناسبة"
+                className={filterSelectClass(Boolean(eventDate))}
+              />
+              {eventDate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEventDate("");
+                    setPage(1);
+                    setSelectedIds([]);
+                  }}
+                  aria-label="إلغاء فلتر التاريخ"
+                  title="إلغاء فلتر التاريخ"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </span>
           </>
         }
       />
+
+      <div role="group" aria-label="قسم المناسبات" className="inline-flex flex-wrap gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80">
+        {SENDING_TABS.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            aria-pressed={sendingTab === tab}
+            onClick={() => {
+              setSendingTab(tab);
+              setSelectedIds([]);
+              setPage(1);
+            }}
+            className={cn(
+              "px-5 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer",
+              sendingTab === tab
+                ? "bg-white dark:bg-slate-900 text-primary shadow-sm"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100"
+            )}
+          >
+            {SENDING_TAB_LABELS[tab]}
+          </button>
+        ))}
+      </div>
+      {sendingTab === "all" && (
+        <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
+          كل المناسبات من القسمين، ومعها المناسبات اللي نوع إرسالها غير محدد.
+        </p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {tabs.map((tab) => (
@@ -583,7 +668,7 @@ export const EventListView: React.FC<EventListViewProps> = ({
         isDeleting={deleteMutation.isPending}
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+          if (deleteTarget) deleteMutation.mutate(deleteTarget);
         }}
       />
 

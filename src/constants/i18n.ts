@@ -97,6 +97,7 @@ export interface TranslationDictionary {
     darkMode: string;
     primaryColor: string;
     fontSize: string;
+    fontFamily: string;
     fontSmall: string;
     fontMedium: string;
     fontLarge: string;
@@ -569,6 +570,7 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       darkMode: "داكن",
       primaryColor: "اللون الأساسي",
       fontSize: "حجم الخط",
+      fontFamily: "نوع الخط",
       fontSmall: "صغير",
       fontMedium: "متوسط",
       fontLarge: "كبير",
@@ -1039,6 +1041,7 @@ export const TRANSLATIONS: Record<AppLocale, TranslationDictionary> = {
       darkMode: "Dark",
       primaryColor: "Primary Color",
       fontSize: "Font Size",
+      fontFamily: "Typeface",
       fontSmall: "Small",
       fontMedium: "Medium",
       fontLarge: "Large",

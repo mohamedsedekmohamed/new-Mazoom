@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { Check, Languages, Moon, Palette, Sun, Type, X } from "lucide-react";
+import { CaseSensitive, Check, Languages, Moon, Palette, Sun, Type, X } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { THEME_COLOR_MAP, useTheme } from "@/context/ThemeContext";
 import type { FontSize, ThemeColor } from "@/types";
 import { ENV } from "@/constants/env";
 import { cn } from "@/utils/helpers";
+import { FontFamilyPicker } from "@/components/dashboard/FontFamilyPicker";
 
 const COLOR_OPTIONS: Array<{ color: ThemeColor; hex: string; ar: string; en: string }> = [
   { color: "blue", hex: THEME_COLOR_MAP.blue.primary, ar: "أزرق", en: "Blue" },
@@ -160,6 +161,15 @@ export const ThemeCustomizerDrawer: React.FC = () => {
               );
             })}
           </div>
+        </section>
+
+        {/* Typeface */}
+        <section className="space-y-3">
+          <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+            <CaseSensitive className="w-4 h-4" />
+            <p className="text-xs font-bold uppercase tracking-wider">{t.dashboard.fontFamily}</p>
+          </div>
+          <FontFamilyPicker label={t.dashboard.fontFamily} />
         </section>
 
         {/* Bilingual AR/EN Switcher */}

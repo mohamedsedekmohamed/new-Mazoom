@@ -152,8 +152,11 @@ export default function ReservationsPage() {
         beforeTable={<ReservationReportPanel filters={filters} />}
         service={{
           list: (page, search, f) => adminService.reservations.list(page, search, f as ReservationFilters),
-          destroy: adminService.reservations.destroy,
-          multiDelete: adminService.reservations.multiDelete,
+          // Deleting (one row or the selected rows) is admin only
+          ...(isAdmin && {  
+            destroy: adminService.reservations.destroy,
+            multiDelete: adminService.reservations.multiDelete,
+          }),
         }}
         getItemLabel={(r) => r.event_name || customerName(r) || `#${r.id}`}
         getDetails={(r) => [

@@ -21,7 +21,7 @@ export const RootProviders: React.FC<{ children: React.ReactNode }> = ({ childre
             toastOptions={{
               duration: 4000,
               style: {
-                fontFamily: "var(--font-cairo), 'Cairo', sans-serif",
+                fontFamily: "var(--font-app, var(--font-cairo)), 'Cairo', sans-serif",
                 fontSize: "14px",
               },
             }}

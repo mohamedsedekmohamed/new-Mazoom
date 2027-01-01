@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Save } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { EVENTS_KEYS, eventsService } from "@/services/events.service";
+import { EVENTS_KEYS, eventSendingType, eventsService, type EventSendingType } from "@/services/events.service";
 import type { EventItem } from "@/types";
 import { parseApiError } from "@/utils/apiError";
 import {
@@ -37,12 +37,11 @@ interface EventFormViewProps {
   mode: "add" | "edit";
   eventId?: string;
   backHref: string;
+  /** Add only: the section the user came from (?sending_type=), preselected in "نوع الإرسال" */
+  defaultSendingType?: EventSendingType | null;
 }
 
-interface InnerProps {
-  mode: "add" | "edit";
-  eventId?: string;
-  backHref: string;
+interface InnerProps extends EventFormViewProps {
   initialEvent?: EventItem;
 }
 
@@ -52,14 +51,18 @@ const str = (v: unknown, fallback = "") =>
   v === null || v === undefined ? fallback : String(v);
 
 /**
- * Port of legacy AddAllEvent.jsx / EditAllEvent.jsx.
- * POST /admin/events (add) · POST /admin/events/:id (edit) — FormData.
+ * Port of legacy AddAllEvent.jsx / EditAllEvent.jsx — FormData.
+ * Add: POST /admin/events/{type} for the picked send type.
+ * Edit: POST /admin/events/{type}/:id for the event's own type, which can't change there;
+ * an event with no type (not_available / empty) still goes to the old POST /admin/events/:id.
  */
-const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initialEvent: e }) => {
+const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, defaultSendingType, initialEvent: e }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { role } = useAuth();
   const isEdit = mode === "edit";
+  /** The event's group, fixed once created; null on add and for events without one */
+  const lockedType = isEdit ? eventSendingType(e?.sending_type) : null;
   const showAssistant = role !== "employee";
 
   const [values, setValues] = useState({
@@ -80,7 +83,7 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
     name_qr: isEdit ? str(e?.name_qr, "0") : "",
     number_qr: isEdit ? str(e?.number_qr, "0") : "",
     resend_qr: isEdit ? str(e?.resend_qr, "0") : "",
-    sending_type: str(e?.sending_type),
+    sending_type: isEdit ? str(e?.sending_type) : (defaultSendingType ?? ""),
     send_type: str(e?.send_type),
     template_name: str(e?.template_name),
     template_type: str(e?.template_type),
@@ -134,7 +137,9 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
 
   const mutation = useMutation({
     mutationFn: async (fd: FormData) =>
-      isEdit && eventId ? eventsService.updateEvent(eventId, fd) : eventsService.createEvent(fd),
+      isEdit && eventId
+        ? eventsService.updateEvent(eventId, fd, lockedType)
+        : eventsService.createEvent(fd, eventSendingType(values.sending_type)),
     onSuccess: () => {
       toast.success(isEdit ? "تم التحديث بنجاح" : "تم حفظ المناسبة بنجاح");
       void queryClient.invalidateQueries({ queryKey: EVENTS_KEYS.all });
@@ -270,10 +275,13 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
         <Select label="السماح بالرد" value={values.can_replay_messages} onChange={(x) => set("can_replay_messages")(x.target.value)} placeholder="اختر" required={!isEdit} options={YES_NO_OPTIONS} />
         <Select
           label="نوع الإرسال"
+          name="sending_type"
           value={values.sending_type}
           onChange={(x) => set("sending_type")(x.target.value)}
           placeholder="اختر"
           required={!isEdit}
+          disabled={Boolean(lockedType)}
+          helperText={lockedType ? "لا يتغير بعد إنشاء المناسبة" : undefined}
           options={[
             { label: "إرسال ميتا", value: "old_send" },
             { label: "إرسال لينك", value: "new_send" },
@@ -403,7 +411,7 @@ const EventFormInner: React.FC<InnerProps> = ({ mode, eventId, backHref, initial
   );
 };
 
-export const EventFormView: React.FC<EventFormViewProps> = ({ mode, eventId, backHref }) => {
+export const EventFormView: React.FC<EventFormViewProps> = ({ mode, eventId, backHref, defaultSendingType }) => {
   const eventQuery = useQuery({
     queryKey: EVENTS_KEYS.detail(eventId ?? ""),
     queryFn: () => eventsService.getEventById(eventId!),
@@ -426,6 +434,7 @@ export const EventFormView: React.FC<EventFormViewProps> = ({ mode, eventId, bac
         mode={mode}
         eventId={eventId}
         backHref={backHref}
+        defaultSendingType={defaultSendingType}
         initialEvent={eventQuery.data}
       />
     </div>

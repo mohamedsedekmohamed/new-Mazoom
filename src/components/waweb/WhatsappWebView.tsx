@@ -16,7 +16,6 @@ import {
   Paperclip,
   PhoneOff,
   Plus,
-  QrCode,
   RefreshCw,
   Search,
   Send,
@@ -29,7 +28,7 @@ import {
 } from "lucide-react";
 import { ENV } from "@/constants/env";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
-import { WA_WEB_KEYS, waWebService, type WaMessage, type WaSendPayload, type WaSendType } from "@/services/waWeb.service";
+import { WA_WEB_KEYS, normalizeWaPhone, waWebService, type WaMessage, type WaSendPayload, type WaSendType } from "@/services/waWeb.service";
 import { parseApiError } from "@/utils/apiError";
 import { cn, formatChatTime, formatFileSize, safeExternalUrl } from "@/utils/helpers";
 import { Badge } from "@/components/ui/Badge";
@@ -40,9 +39,9 @@ import { Modal } from "@/components/ui/Modal";
 import { WaVoiceNote, formatClock } from "@/components/waweb/WaVoiceNote";
 import { canRecordVoice, useWaVoiceRecorder } from "@/components/waweb/useWaVoiceRecorder";
 import { useWaNewMessageAlerts } from "@/components/waweb/useWaNewMessageAlerts";
+import { WaLinkPanel } from "@/components/waweb/WaLinkPanel";
 
 const SESSION_KEY_RE = /^[A-Za-z0-9_-]{1,100}$/;
-const isQrImage = (v?: string | null) => Boolean(v && v.startsWith("data:image/"));
 
 const AUDIO_MESSAGE_TYPES = new Set(["audio", "ptt", "voice"]);
 /** Bodies like "[audio]" / "[image]" are placeholders the backend stores for media without a caption */
@@ -53,7 +52,7 @@ const ACCEPT_BY_TYPE: Partial<Record<WaSendType, string>> = { image: "image/*", 
 
 const STATE_UI: Record<string, { label: string; variant: "success" | "warning" | "danger" | "neutral" }> = {
   connected: { label: "متصل", variant: "success" },
-  qr_ready: { label: "بانتظار مسح QR", variant: "warning" },
+  qr_ready: { label: "بانتظار الربط", variant: "warning" },
   connecting: { label: "جاري الاتصال", variant: "warning" },
   disconnected: { label: "غير متصل", variant: "danger" },
   logged_out: { label: "تم تسجيل الخروج", variant: "neutral" },
@@ -80,6 +79,9 @@ export const WhatsappWebView: React.FC = () => {
   const queryClient = useQueryClient();
   const [sessionKey, setSessionKey] = useState("");
   const [newKey, setNewKey] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  /** A session started with a phone: its pairing code from the start reply */
+  const [started, setStarted] = useState<{ key: string; phone: string; code: string | null } | null>(null);
   const [activeJid, setActiveJid] = useState<string | null>(null);
   const [chatSearch, setChatSearch] = useState("");
   const [sendType, setSendType] = useState<WaSendType>("text");
@@ -91,6 +93,7 @@ export const WhatsappWebView: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioPreviewUrl = useObjectUrl(sendType === "audio" ? file : null);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const [socketLive, setSocketLive] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -180,11 +183,13 @@ export const WhatsappWebView: React.FC = () => {
   }, [selectedKey, queryClient]);
 
   const startMutation = useMutation({
-    mutationFn: (key: string) => waWebService.startSession(key),
-    onSuccess: (_d, key) => {
-      toast.success("تم بدء الجلسة، امسح رمز QR من واتساب");
+    mutationFn: ({ key, phone }: { key: string; phone?: string }) => waWebService.startSession(key, phone),
+    onSuccess: (res, { key, phone }) => {
+      toast.success(phone ? "تم بدء الجلسة، اكتب كود الربط في واتساب" : "تم بدء الجلسة، امسح رمز QR من واتساب");
+      setStarted(phone ? { key, phone, code: res.data?.pairing_code ?? null } : null);
       setSessionKey(key);
       setNewKey("");
+      setNewPhone("");
       void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.sessions });
       void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.status(key) });
     },
@@ -200,6 +205,22 @@ export const WhatsappWebView: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ["wa-web"] });
     },
     onError: (err) => toast.error(parseApiError(err).message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (key: string) => waWebService.deleteSession(key),
+    onSuccess: (_d, key) => {
+      toast.success("تم حذف الجلسة");
+      setConfirmDelete(false);
+      setActiveJid(null);
+      // Back to the first remaining session
+      setSessionKey("");
+      if (started?.key === key) setStarted(null);
+      queryClient.setQueryData(WA_WEB_KEYS.sessions, (prev: typeof sessions | undefined) => prev?.filter((s) => s.session_key !== key));
+      queryClient.removeQueries({ queryKey: WA_WEB_KEYS.status(key) });
+      void queryClient.invalidateQueries({ queryKey: WA_WEB_KEYS.sessions });
+    },
+    onError: (err) => toast.error(parseApiError(err, "تعذر حذف الجلسة").message),
   });
 
   const activeChat = chatsQuery.data?.find((c) => c.jid === activeJid);
@@ -315,10 +336,22 @@ export const WhatsappWebView: React.FC = () => {
           onSubmit={(e) => {
             e.preventDefault();
             if (!SESSION_KEY_RE.test(newKey)) return void toast.error("اسم الجلسة: حروف إنجليزية وأرقام و - أو _ فقط");
-            startMutation.mutate(newKey);
+            // Optional phone: the start reply then carries the pairing code instead of only preparing the QR
+            const phone = newPhone.trim() ? normalizeWaPhone(newPhone) : undefined;
+            if (phone === null) return void toast.error("اكتب رقم الواتساب بكود الدولة، أرقام فقط (مثل 201034433148)");
+            startMutation.mutate({ key: newKey, phone });
           }}
         >
           <Input label="جلسة جديدة" value={newKey} onChange={(e) => setNewKey(e.target.value.trim())} placeholder="mazoom_main" dir="ltr" />
+          <Input
+            label="رقم الهاتف (اختياري، للربط بالكود)"
+            name="new_session_phone"
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            placeholder="201034433148"
+            inputMode="tel"
+            dir="ltr"
+          />
           <Button type="submit" isLoading={startMutation.isPending} leftIcon={<Plus className="h-4 w-4" />}>
             بدء
           </Button>
@@ -356,7 +389,7 @@ export const WhatsappWebView: React.FC = () => {
               </span>
             )}
             {selectedKey && !connected && (
-              <Button size="sm" variant="ghost" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => startMutation.mutate(selectedKey)}>
+              <Button size="sm" variant="ghost" leftIcon={<RefreshCw className="h-4 w-4" />} onClick={() => startMutation.mutate({ key: selectedKey })}>
                 إعادة التشغيل
               </Button>
             )}
@@ -365,6 +398,15 @@ export const WhatsappWebView: React.FC = () => {
                 تسجيل الخروج
               </Button>
             )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+              leftIcon={<Trash2 className="h-4 w-4" />}
+              onClick={() => setConfirmDelete(true)}
+            >
+              حذف الجلسة
+            </Button>
           </div>
         )}
       </div>
@@ -372,27 +414,19 @@ export const WhatsappWebView: React.FC = () => {
       {!selectedKey ? (
         <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-slate-500">
           <Smartphone className="mx-auto h-10 w-10 opacity-40" />
-          <p className="mt-3 text-sm">ابدأ جلسة جديدة باسم مميز (مثل mazoom_main) ثم امسح رمز QR من واتساب ← الأجهزة المرتبطة.</p>
+          <p className="mt-3 text-sm">ابدأ جلسة جديدة باسم مميز (مثل mazoom_main)، ثم اربط الرقم بمسح رمز QR أو بكود الربط من واتساب ← الأجهزة المرتبطة.</p>
         </div>
       ) : statusQuery.isLoading ? (
         <LoadingSpinner text="جاري فحص الجلسة..." />
       ) : !connected ? (
-        <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 text-center">
-          {isQrImage(qr) ? (
-            <>
-              <img src={qr!} alt="WhatsApp QR" className="h-64 w-64 rounded-2xl border border-slate-100 bg-white p-2" />
-              <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-                <p className="font-bold">امسح الرمز من تطبيق واتساب</p>
-                <p>واتساب ← الإعدادات ← الأجهزة المرتبطة ← ربط جهاز</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <QrCode className="h-12 w-12 animate-pulse text-slate-300" />
-              <p className="text-sm text-slate-500">جاري تجهيز رمز QR...</p>
-            </>
-          )}
-        </div>
+        <WaLinkPanel
+          key={selectedKey}
+          sessionKey={selectedKey}
+          qr={qr}
+          statusCode={statusQuery.data?.data?.pairing_code}
+          initialPhone={started?.key === selectedKey ? started.phone : undefined}
+          initialCode={started?.key === selectedKey ? started.code : undefined}
+        />
       ) : (
         <div className="grid min-h-[520px] grid-cols-1 gap-4 lg:grid-cols-3">
           {/* Chats */}
@@ -651,7 +685,28 @@ export const WhatsappWebView: React.FC = () => {
           </div>
         }
       >
-        <p className="text-sm text-slate-600 dark:text-slate-300">سيتم فصل الجهاز المرتبط ({selectedKey}). ستحتاج لمسح رمز QR من جديد لإعادة الاتصال.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">سيتم فصل الجهاز المرتبط ({selectedKey}) ومسح ملفات ربطه من السيرفر. المحادثات المحفوظة تفضل موجودة، وللاتصال من جديد امسح رمز QR أو استخدم كود الربط.</p>
+      </Modal>
+
+      <Modal
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title="حذف الجلسة"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              إلغاء
+            </Button>
+            <Button variant="danger" isLoading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(selectedKey)}>
+              حذف نهائي
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          سيتم حذف الجلسة <span dir="ltr" className="font-bold">{selectedKey}</span> نهائياً من القائمة، ولا يمكن التراجع عن ذلك.
+          {connected && " الرقم المرتبط بها متصل حالياً."}
+        </p>
       </Modal>
 
       <Modal isOpen={Boolean(incomingCall)} onClose={() => setIncomingCall(null)} title="مكالمة واتساب واردة">

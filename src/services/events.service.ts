@@ -79,9 +79,30 @@ export interface UserOption {
   mobile?: string;
 }
 
+/** The two separated event groups: /admin/events/new_send/... and /admin/events/old_send/... */
+export const EVENT_SENDING_TYPES = ["new_send", "old_send"] as const;
+export type EventSendingType = (typeof EVENT_SENDING_TYPES)[number];
+export const EVENT_SENDING_TYPE_LABELS: Record<EventSendingType, string> = {
+  new_send: "إرسال لينك",
+  old_send: "إرسال ميتا",
+};
+
+/** The event's group, or null for not_available / empty (those only live on the old /admin/events addresses) */
+export function eventSendingType(value: unknown): EventSendingType | null {
+  return (EVENT_SENDING_TYPES as readonly unknown[]).includes(value) ? (value as EventSendingType) : null;
+}
+
+/** `/admin/events/{type}` for a group, the old `/admin/events` without one */
+const eventsBase = (type?: EventSendingType | null): string => (type ? `/admin/events/${type}` : "/admin/events");
+/** Status changes: `/admin/events/{type}/close-event/{id}` for a group, the old `/admin/close-event/{id}` without one */
+const statusPath = (action: "close-event" | "current-event" | "un-close-event", id: string | number, type?: EventSendingType | null) =>
+  type ? `/admin/events/${type}/${action}/${id}` : `/admin/${action}/${id}`;
+
 export interface EventListParams {
   scope?: EventScope;
   tab: EventStatusTab;
+  /** The group to list; null or missing lists every event on the old addresses */
+  sendingType?: EventSendingType | null;
   page?: number;
   search?: string;
   countryId?: string | number;
@@ -89,6 +110,8 @@ export interface EventListParams {
   assistantId?: string | number;
   /** Door (scan) employee of the event → scan_assistant_id */
   scanAssistantId?: string | number;
+  /** The event's day, Y-m-d (e.g. 2026-09-22) → date */
+  date?: string;
 }
 
 /** One person in GET /admin/events/employees_list */
@@ -112,25 +135,26 @@ export const EVENTS_KEYS = {
     ["private-events", "detail", String(id)] as const,
 };
 
-function resolveEventsEndpoint(tab: EventStatusTab): string {
+function resolveEventsEndpoint(tab: EventStatusTab, type?: EventSendingType | null): string {
+  const base = eventsBase(type);
   switch (tab) {
     case "current":
-      return "/admin/events/all_current_events";
+      return `${base}/all_current_events`;
     case "expired":
-      return "/admin/events/all_closed_events";
+      return `${base}/all_closed_events`;
     case "deleted":
-      return "/admin/events/all_deleted_events";
+      return `${base}/all_deleted_events`;
     case "support":
-      return "/admin/events/support_events";
+      return `${base}/support_events`;
     default:
-      return "/admin/events/all_events";
+      return `${base}/all_events`;
   }
 }
 
 export const eventsService = {
   /** List events respecting status tab (`all_events`, `all_current_events`, `all_closed_events`, `all_deleted_events`) */
   getEvents: async (params: EventListParams): Promise<PaginatedResponse<EventItem>> => {
-    const endpoint = resolveEventsEndpoint(params.tab);
+    const endpoint = resolveEventsEndpoint(params.tab, params.sendingType);
     const query: Record<string, string | number> = {};
     if (params.page) query.page = params.page;
     if (params.search) query.search = params.search;
@@ -139,6 +163,7 @@ export const eventsService = {
     // All five lists (deleted included) accept the employee filters
     if (params.assistantId) query.assistant_id = params.assistantId;
     if (params.scanAssistantId) query.scan_assistant_id = params.scanAssistantId;
+    if (params.date) query.date = params.date;
 
     const { data } = await api.get<unknown>(endpoint, { params: query });
     return extractPaginated<EventItem>(data, "Items");
@@ -211,46 +236,46 @@ export const eventsService = {
     return data.Item ?? null;
   },
 
-  /** POST /admin/events (FormData for image, pdf, video, qr coords) */
-  createEvent: async (formData: FormData): Promise<EventItem> => {
+  /** POST /admin/events/{type} (the backend sets sending_type from the address); FormData for image, pdf, video, qr coords */
+  createEvent: async (formData: FormData, type?: EventSendingType | null): Promise<EventItem> => {
     const { data } = await api.post<{ data?: EventItem; event?: EventItem } & EventItem>(
-      "/admin/events",
+      eventsBase(type),
       formData
     );
     return data.event ?? data.data ?? data;
   },
 
-  /** POST /admin/events/:id (matching legacy EditAllEvent.jsx:32) */
-  updateEvent: async (id: string | number, formData: FormData): Promise<EventItem> => {
+  /** POST /admin/events/{type}/:id (only edits an event of that group, and keeps its sending_type); old /admin/events/:id without a group */
+  updateEvent: async (id: string | number, formData: FormData, type?: EventSendingType | null): Promise<EventItem> => {
     const { data } = await api.post<{ data?: EventItem; event?: EventItem } & EventItem>(
-      `/admin/events/${id}`,
+      `${eventsBase(type)}/${id}`,
       formData
     );
     return data.event ?? data.data ?? data;
   },
 
-  /** Legacy backend expects GET /admin/events/destroy/:id for active tabs and DELETE /admin/events/delete_event/:id for deleted tab */
-  deleteEvent: async (id: string | number, isDeletedTab = false): Promise<void> => {
+  /** GET {base}/destroy/:id (soft delete) for active tabs, DELETE {base}/delete_event/:id (force delete) for the deleted tab */
+  deleteEvent: async (id: string | number, isDeletedTab = false, type?: EventSendingType | null): Promise<void> => {
     if (isDeletedTab) {
-      await api.delete(`/admin/events/delete_event/${id}`);
+      await api.delete(`${eventsBase(type)}/delete_event/${id}`);
       return;
     }
-    await api.get(`/admin/events/destroy/${id}`);
+    await api.get(`${eventsBase(type)}/destroy/${id}`);
   },
 
-  /** GET /admin/un-close-event/:id restores an archived/deleted event */
-  restoreEvent: async (id: string | number): Promise<void> => {
-    await api.get(`/admin/un-close-event/${id}`);
+  /** GET /admin/events/{type}/un-close-event/:id restores an archived/deleted event */
+  restoreEvent: async (id: string | number, type?: EventSendingType | null): Promise<void> => {
+    await api.get(statusPath("un-close-event", id, type));
   },
 
-  /** GET /admin/current-event/:id moves upcoming event to current */
-  moveToCurrentEvent: async (id: string | number): Promise<void> => {
-    await api.get(`/admin/current-event/${id}`);
+  /** GET /admin/events/{type}/current-event/:id moves upcoming event to current */
+  moveToCurrentEvent: async (id: string | number, type?: EventSendingType | null): Promise<void> => {
+    await api.get(statusPath("current-event", id, type));
   },
 
-  /** GET /admin/close-event/:id closes current event */
-  closeEvent: async (id: string | number): Promise<void> => {
-    await api.get(`/admin/close-event/${id}`);
+  /** GET /admin/events/{type}/close-event/:id closes current event */
+  closeEvent: async (id: string | number, type?: EventSendingType | null): Promise<void> => {
+    await api.get(statusPath("close-event", id, type));
   },
 
   /** GET /admin/events/:id/event-location (fixed missing slash from legacy Kwlocation.jsx) */
@@ -331,11 +356,13 @@ export const eventsService = {
     await api.get(`/admin/custom_events/restore_deleted/${id}`);
   },
 
+  /** POST {base}/delete_items (soft) or {base}/multi_delete (force); a group's address skips ids of the other group */
   deleteSelectedEvents: async (
     items: Array<string | number>,
-    isDeletedTab = false
+    isDeletedTab = false,
+    type?: EventSendingType | null
   ): Promise<void> => {
-    const endpoint = isDeletedTab ? "/admin/events/multi_delete" : "/admin/events/delete_items";
+    const endpoint = `${eventsBase(type)}/${isDeletedTab ? "multi_delete" : "delete_items"}`;
     await api.post(endpoint, { items });
   },
 

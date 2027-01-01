@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Languages, LogOut, Moon, Settings, Sun, Type, User } from "lucide-react";
+import { CaseSensitive, Check, Languages, LogOut, Moon, Settings, Sun, Type, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLocale } from "@/context/LocaleContext";
 import { THEME_COLOR_MAP, useTheme } from "@/context/ThemeContext";
@@ -8,6 +8,7 @@ import type { FontSize, ThemeColor } from "@/types";
 import { ENV } from "@/constants/env";
 import { cn } from "@/utils/helpers";
 import { Button } from "@/components/ui/Button";
+import { FontFamilyPicker } from "@/components/dashboard/FontFamilyPicker";
 
 const COLOR_OPTIONS: Array<{ color: ThemeColor; hex: string; ar: string; en: string }> = [
   { color: "blue", hex: THEME_COLOR_MAP.blue.primary, ar: "أزرق", en: "Blue" },
@@ -157,6 +158,15 @@ export default function ProfileSettingsPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Typeface */}
+          <div className="space-y-2.5">
+            <label className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
+              <CaseSensitive className="w-4 h-4" />
+              <span>{t.dashboard.fontFamily}</span>
+            </label>
+            <FontFamilyPicker label={t.dashboard.fontFamily} />
           </div>
 
           {/* Language */}

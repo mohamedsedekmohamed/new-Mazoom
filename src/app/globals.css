@@ -38,7 +38,9 @@
     --color-primary: #3b82f6;
     --color-primary-dark: #2563eb;
     --font-size-base: 16px;
-    font-family: var(--font-cairo), 'Cairo', sans-serif;
+    /* The typeface; the dashboard replaces it with the user's pick (ThemeContext) */
+    --font-app: var(--font-cairo), 'Cairo', sans-serif;
+    font-family: var(--font-app);
   }
 
   html {
@@ -53,11 +55,12 @@
   /* Landing & Public Guest Portal surface stays fixed at 16px and light brand styling */
   html[data-surface="landing"] {
     font-size: 16px !important;
+    --font-app: var(--font-cairo), 'Cairo', sans-serif !important;
     color-scheme: light;
   }
 
   * {
-    font-family: var(--font-cairo), 'Cairo', sans-serif;
+    font-family: var(--font-app, var(--font-cairo)), 'Cairo', sans-serif;
   }
 }
 

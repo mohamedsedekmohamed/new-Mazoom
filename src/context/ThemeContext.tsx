@@ -8,7 +8,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { FontSize, ThemeColor, ThemeColorConfig, ThemeContextType } from "@/types";
+import type { FontFamily, FontSize, ThemeColor, ThemeColorConfig, ThemeContextType } from "@/types";
 
 export const THEME_COLOR_MAP: Record<ThemeColor, ThemeColorConfig> = {
   blue: { primary: "#3b82f6", dark: "#1d4ed8", light: "#60a5fa" },
@@ -25,10 +25,21 @@ export const FONT_SIZE_MAP: Record<FontSize, string> = {
   large: "18px",
 };
 
+/** Each typeface is loaded by next/font in app/layout.tsx under its CSS variable (only downloaded once picked) */
+export const FONT_FAMILY_MAP: Record<FontFamily, { label: string; css: string }> = {
+  cairo: { label: "Cairo", css: "var(--font-cairo), 'Cairo', sans-serif" },
+  tajawal: { label: "Tajawal", css: "var(--font-tajawal), 'Tajawal', sans-serif" },
+  almarai: { label: "Almarai", css: "var(--font-almarai), 'Almarai', sans-serif" },
+  "ibm-plex": { label: "IBM Plex", css: "var(--font-ibm-plex), 'IBM Plex Sans Arabic', sans-serif" },
+  "noto-kufi": { label: "Noto Kufi", css: "var(--font-noto-kufi), 'Noto Kufi Arabic', sans-serif" },
+  readex: { label: "Readex Pro", css: "var(--font-readex), 'Readex Pro', sans-serif" },
+};
+
 const STORAGE_KEYS = {
   theme: "theme",
   color: "themeColor",
   fontSize: "fontSize",
+  fontFamily: "fontFamily",
 } as const;
 
 const themeListeners = new Set<() => void>();
@@ -55,6 +66,10 @@ function isValidThemeColor(value: string | null): value is ThemeColor {
 
 function isValidFontSize(value: string | null): value is FontSize {
   return value !== null && value in FONT_SIZE_MAP;
+}
+
+function isValidFontFamily(value: string | null): value is FontFamily {
+  return value !== null && Object.prototype.hasOwnProperty.call(FONT_FAMILY_MAP, value);
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -92,6 +107,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => "medium" as FontSize
   );
 
+  const fontFamily = useSyncExternalStore(
+    subscribeTheme,
+    () => {
+      const saved = localStorage.getItem(STORAGE_KEYS.fontFamily);
+      return isValidFontFamily(saved) ? saved : "cairo";
+    },
+    () => "cairo" as FontFamily
+  );
+
   useEffect(() => {
     if (!mounted) return;
     const root = document.documentElement;
@@ -117,6 +141,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   }, [fontSize, mounted]);
 
+  useEffect(() => {
+    if (!mounted) return;
+    // --font-app drives every element's font (globals.css); the landing/guest pages pin it back to Cairo
+    document.documentElement.style.setProperty("--font-app", FONT_FAMILY_MAP[fontFamily].css);
+  }, [fontFamily, mounted]);
+
   const setDark = useCallback((value: boolean) => {
     localStorage.setItem(STORAGE_KEYS.theme, value ? "dark" : "light");
     notifyTheme();
@@ -136,6 +166,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     notifyTheme();
   }, []);
 
+  const setFontFamily = useCallback((family: FontFamily) => {
+    localStorage.setItem(STORAGE_KEYS.fontFamily, family);
+    notifyTheme();
+  }, []);
+
   return (
     <ThemeContext.Provider
       value={{
@@ -146,6 +181,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setThemeColor,
         fontSize,
         setFontSize,
+        fontFamily,
+        setFontFamily,
         isDrawerOpen,
         setDrawerOpen,
         mounted,

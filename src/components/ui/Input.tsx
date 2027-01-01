@@ -139,7 +139,7 @@ export const Select: React.FC<SelectProps> = ({
         id={selectId}
         required={required}
         className={cn(
-          "w-full h-11 px-4 py-0 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 ring-primary focus:border-transparent transition-all duration-200",
+          "w-full h-11 px-4 py-0 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 ring-primary focus:border-transparent transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed",
           error
             ? "border-red-400 dark:border-red-500"
             : "border-slate-200 dark:border-slate-700",

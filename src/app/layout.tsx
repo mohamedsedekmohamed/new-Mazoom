@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cairo } from "next/font/google";
+import { Almarai, Cairo, IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic, Readex_Pro, Tajawal } from "next/font/google";
 import { RootProviders } from "@/components/Providers";
 import { ENV } from "@/constants/env";
 import { SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/constants/seo";
@@ -11,6 +11,14 @@ const cairo = Cairo({
   variable: "--font-cairo",
   display: "swap",
 });
+
+// The other dashboard typefaces (profile → نوع الخط). preload: false, so a browser only downloads the one the user picked
+const tajawal = Tajawal({ subsets: ["arabic", "latin"], weight: ["300", "400", "500", "700", "800", "900"], variable: "--font-tajawal", display: "swap", preload: false });
+const almarai = Almarai({ subsets: ["arabic", "latin"], weight: ["300", "400", "700", "800"], variable: "--font-almarai", display: "swap", preload: false });
+const ibmPlex = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-ibm-plex", display: "swap", preload: false });
+const notoKufi = Noto_Kufi_Arabic({ subsets: ["arabic", "latin"], variable: "--font-noto-kufi", display: "swap", preload: false });
+const readex = Readex_Pro({ subsets: ["arabic", "latin"], variable: "--font-readex", display: "swap", preload: false });
+const fontVariables = [cairo, tajawal, almarai, ibmPlex, notoKufi, readex].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   metadataBase: new URL(ENV.SITE_URL),
@@ -44,7 +52,7 @@ export default function RootLayout({
       lang="ar"
       dir="rtl"
       suppressHydrationWarning
-      className={`${cairo.variable} h-full antialiased`}
+      className={`${fontVariables} h-full antialiased`}
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col">
         <RootProviders>{children}</RootProviders>
